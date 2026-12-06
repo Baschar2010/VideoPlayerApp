@@ -5,6 +5,29 @@ Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0
 
 ---
 
+## [1.0.1] – 2026-12-06
+
+Fehlerbehebungsversion. Behebt zwei bestätigte Fehler, die in 1.0.0 die geforderte Standard-Wiederholung „Alle“ verhindert haben.
+
+### Behoben
+
+- **Standard-Wiederholungsmodus:** `PlaybackStateStore.DEFAULT_REPEAT_MODE` war fälschlich `0` (Aus) statt `2` (Alle). Frische Installationen starten nun wie dokumentiert mit **Wiederholung Alle**.
+- **`PlayerViewModel.setRepeatMode`:** Der Begrenzungsbereich war vertauscht (`coerceIn(2, 0)`) und hätte bei Aufruf eine Ausnahme ausgelöst. Korrigiert zu `coerceIn(0, 2)`.
+- **Migration für Bestandsinstallationen:** Ein aus 1.0.0 gespeicherter Wert „Aus“ wird einmalig als alter Fehlerstandard behandelt und auf „Alle“ angehoben, solange der Nutzer den Modus nicht selbst geändert hat. Eine bewusste spätere Wahl von „Aus“ bleibt dauerhaft erhalten.
+- Zwei zusätzliche Regressionstests für den Standardwert und die Migration.
+
+### Geändert
+
+- `versionCode` 1 → 2, `versionName` 1.0.0 → 1.0.1.
+- Automatisierte Tests: 44/44 bestanden.
+
+### Sicherheit
+
+- Keine Änderung am Signaturschlüssel; Zertifikat-SHA-256 unverändert `c0eeaa593a6cf60f376eb7c30d6fcb4ef5f3970a475790694e0edf3bc8638c85`.
+- Release 1.0.0 bleibt unverändert veröffentlicht; 1.0.1 ist ein separates Release mit eigener Prüfsumme.
+
+---
+
 ## [1.0.0] – 2026-12-06
 
 Erste öffentliche Version. Vollständiger, offline nutzbarer Video-Player für eigene Videos.

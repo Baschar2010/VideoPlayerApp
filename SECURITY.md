@@ -12,7 +12,8 @@ Sicherheitsupdates werden ausschließlich für die **jeweils neueste veröffentl
 
 | Version | Unterstützt |
 |---|---|
-| 1.0.x | ✅ ja |
+| 1.0.1 | ✅ ja (aktuell) |
+| 1.0.0 | ⚠️ veraltet – Update auf 1.0.1 empfohlen |
 | ältere / nicht veröffentlichte Builds | ❌ nein |
 
 Die App prüft selbst auf neue offizielle Releases. Ein Update wird nur angeboten, wenn es tatsächlich neuer ist, aus dem offiziellen Repository stammt und die Prüfsummen- und Signaturprüfung besteht.
@@ -72,7 +73,7 @@ SHA-1:   722b78a0d1174074a6bde271997370fd3066d725
 Der Fingerabdruck kann mit folgendem Befehl geprüft werden:
 
 ```bash
-apksigner verify --print-certs VideoPlayerApp-v1.0.0.apk
+apksigner verify --print-certs VideoPlayerApp-v1.0.1.apk
 ```
 
 - Bei Verdacht auf Schlüsselkompromittierung: Schlüssel rotieren, neue Paketkennung oder Neuinstallationshinweis dokumentieren, alle Nutzer über ein kritisches Release informieren.

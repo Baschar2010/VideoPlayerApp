@@ -4,9 +4,9 @@ Ein moderner, werbefreier Video-Player für **deine eigenen Videos** – mit Pla
 
 Entwickelt mit Kotlin, Jetpack Compose, Media3/ExoPlayer und Room. Keine Cloud, kein Konto, keine Werbung, keine Tracker, keine kostenpflichtigen Dienste.
 
-> **Aktuelle Version:** 1.0.0 (VersionCode 1) · **Release:** v1.0.0 · 6. Dezember 2026
+> **Aktuelle Version:** 1.0.1 (VersionCode 2) · **Release:** v1.0.1 · 6. Dezember 2026
 >
-> **Wichtig zur Ehrlichkeit:** Die App wurde vollständig gebaut und mit 42 automatisierten Unit-/Datenbanktests geprüft. Ein Test auf einem echten Android-Gerät oder Emulator war in dieser Umgebung **nicht möglich** (kein Gerät, kein Emulator installiert). Details und die vollständige Testmatrix stehen in [docs/TESTING.md](docs/TESTING.md).
+> **Wichtig zur Ehrlichkeit:** Die App wurde vollständig gebaut und mit 44 automatisierten Unit-/Datenbanktests geprüft. Ein Test auf einem echten Android-Gerät oder Emulator war in dieser Umgebung **nicht möglich** (kein Gerät, kein Emulator installiert). Details und die vollständige Testmatrix stehen in [docs/TESTING.md](docs/TESTING.md).
 
 ---
 
@@ -80,11 +80,11 @@ Entwickelt mit Kotlin, Jetpack Compose, Media3/ExoPlayer und Room. Keine Cloud, 
 ## Installation
 
 1. Öffne die [Releases](https://github.com/Baschar2010/VideoPlayerApp/releases/latest).
-2. Lade `VideoPlayerApp-v1.0.0.apk` und die zugehörige `.sha256`-Datei herunter.
+2. Lade `VideoPlayerApp-v1.0.1.apk` und die zugehörige `.sha256`-Datei herunter.
 3. Prüfe optional die Prüfsumme (Windows PowerShell):
 
    ```powershell
-   Get-FileHash .\VideoPlayerApp-v1.0.0.apk -Algorithm SHA256
+   Get-FileHash .\VideoPlayerApp-v1.0.1.apk -Algorithm SHA256
    ```
 
    Sie muss mit dem Inhalt der `.sha256`-Datei übereinstimmen.
@@ -156,16 +156,16 @@ Details und Meldeweg für Sicherheitslücken: [SECURITY.md](SECURITY.md).
 
 ### Release-Format für Maintainer
 
-Release-Tag: `v1.0.0` (muss zur APK-`versionName` passen). Release-Text enthält:
+Release-Tag: `v1.0.1` (muss zur APK-`versionName` passen). Release-Text enthält:
 
 ```text
-SHA256: 23f7eb45f731c71bb2fdb23f65e5d383a69672aab968d8be28e8e7983309caeb
+SHA256: 4140f3dfb0621423d7460a8d777ce7c2f6b79b866316e89bffcad78f878baeb0
 
 ## Änderungen
 - ...
 ```
 
-Zusätzlich wird `VideoPlayerApp-v1.0.0.apk.sha256` als Asset hochgeladen. Für kritische Sicherheitsupdates wird `[SECURITY]` oder `[CRITICAL]` in den Titel/Text geschrieben.
+Zusätzlich wird `VideoPlayerApp-v1.0.1.apk.sha256` als Asset hochgeladen. Für kritische Sicherheitsupdates wird `[SECURITY]` oder `[CRITICAL]` in den Titel/Text geschrieben.
 
 ---
 
@@ -241,11 +241,11 @@ Ergebnis: `app/build/outputs/apk/release/app-release.apk`.
 
 Aktueller Stand (automatisiert, JVM/Robolectric):
 
-- **42 von 42 Tests bestanden** (`testDebugUnitTest`)
+- **44 von 44 Tests bestanden** (`testDebugUnitTest`)
 - **Debug- und Release-Build erfolgreich** (`assembleDebug`, `assembleRelease`, inklusive R8/ProGuard und Ressourcen-Shrinking)
 - **Release-APK signiert und verifiziert** (APK Signature Scheme v1, v2 und v3)
-- APK-Größe: 3.647.650 Bytes
-- SHA-256: `23f7eb45f731c71bb2fdb23f65e5d383a69672aab968d8be28e8e7983309caeb`
+- APK-Größe: 3.647.730 Bytes
+- SHA-256: `4140f3dfb0621423d7460a8d777ce7c2f6b79b866316e89bffcad78f878baeb0`
 
 Abgedeckt: Versionsvergleich, Update-Erinnerungslogik, GitHub-URL-Validierung, Prüfsummen-Parsing, Release-JSON, Wiederholungs-/Navigationsregeln, Fehler-Skip-Regeln, Formatierungen, Room-Playlist (hinzufügen, Duplikate, Reihenfolge, Verschieben, Entfernen, Fehlerflags), Persistenz des Wiedergabezustands.
 
@@ -261,7 +261,7 @@ Vollständige Testmatrix und manuelle Checkliste: [docs/TESTING.md](docs/TESTING
 - **Kein echter Gerätetest** in dieser Umgebung (siehe oben).
 - **Update-Ende-zu-Ende-Test** ist erst mit einem neueren Release als der installierten Version möglich. Die Logik ist unit-getestet, der Installationsdialog auf Hardware nicht.
 - **Debug- und Release-Signatur sind nicht austauschbar.** Ein Wechsel erfordert eine Neuinstallation.
-- **Kein Vollbild-/PiP-Modus, keine Untertitel-/Audiospur-Auswahl, keine Ordnerüberswachung, keine Suche** in Version 1.0.0. Diese Funktionen können modular in Phase 2 ergänzt werden.
+- **Kein Vollbild-/PiP-Modus, keine Untertitel-/Audiospur-Auswahl, keine Ordnerüberswachung, keine Suche** in Version 1.0.1. Diese Funktionen können modular in Phase 2 ergänzt werden.
 - **Thumbnails** hängen vom Dokumentanbieter und Codec ab; bei exotischen Formaten kann das Vorschaubild fehlen, die Wiedergabe aber funktionieren.
 - **Keine garantierte Wiedergabe jedes Codecs:** ExoPlayer nutzt die Codecs des Geräts. Nicht unterstützte Formate werden verständlich gemeldet und übersprungen.
 - **Update-Prüfung benötigt Internet.** Ohne Netz bleibt die App vollständig nutzbar; die Prüfung wird später wiederholt.

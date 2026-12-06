@@ -387,10 +387,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun cycleRepeatMode() {
         val player = controller ?: return
         player.repeatMode = PlaybackRules.nextRepeatMode(player.repeatMode)
+        stateStore.markRepeatModeChosen()
     }
 
     fun setRepeatMode(mode: Int) {
-        controller?.repeatMode = mode.coerceIn(Player.REPEAT_MODE_ALL, Player.REPEAT_MODE_OFF)
+        controller?.repeatMode = mode.coerceIn(Player.REPEAT_MODE_OFF, Player.REPEAT_MODE_ALL)
+        stateStore.markRepeatModeChosen()
     }
 
     private fun resyncPlaylist(player: MediaController) {

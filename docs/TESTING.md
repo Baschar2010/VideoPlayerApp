@@ -1,6 +1,6 @@
 # Testdokumentation
 
-**Stand:** 6. Dezember 2026 · **Version:** 1.0.0 (VersionCode 1)
+**Stand:** 6. Dezember 2026 · **Version:** 1.0.1 (VersionCode 2)
 
 Dieses Dokument trennt sauber zwischen dem, was **tatsächlich automatisiert geprüft wurde**, und dem, was **auf echter Hardware noch aussteht**. Es werden keine nicht durchgeführten Tests als bestanden behauptet.
 
@@ -27,7 +27,7 @@ Es war **kein Android-Gerät** angeschlossen und **kein Emulator** installiert. 
 
 ```bash
 ./gradlew testDebugUnitTest
-# 42 Tests, 42 bestanden
+# 44 Tests, 44 bestanden
 
 ./gradlew assembleDebug
 # BUILD SUCCESSFUL
@@ -44,19 +44,19 @@ apksigner verify --verbose app/build/outputs/apk/release/app-release.apk
 | Eigenschaft | Wert |
 |---|---|
 | Datei | `app-release.apk` |
-| Größe | 3.647.650 Bytes |
-| SHA-256 | `23f7eb45f731c71bb2fdb23f65e5d383a69672aab968d8be28e8e7983309caeb` |
+| Größe | 3.647.730 Bytes |
+| SHA-256 | `4140f3dfb0621423d7460a8d777ce7c2f6b79b866316e89bffcad78f878baeb0` |
 | Signatur | v1 (JAR), v2, v3 |
 | Zertifikat SHA-256 | `c0eeaa593a6cf60f376eb7c30d6fcb4ef5f3970a475790694e0edf3bc8638c85` |
 | Paket | `com.baschar.videoplayer` |
-| versionName / versionCode | `1.0.0` / `1` |
+| versionName / versionCode | `1.0.1` / `2` |
 | minSdk / targetSdk / compileSdk | 21 / 35 / 36 |
 
 > Die Prüfsumme gilt nur für genau dieses Build-Artefakt. Jeder neue Build kann eine andere Prüfsumme haben; nach Änderungen muss sie neu berechnet und dokumentiert werden.
 
 ---
 
-## 3. Automatisierte Tests (42/42 bestanden)
+## 3. Automatisierte Tests (44/44 bestanden)
 
 ### 3.1 AppVersionTest (6 Tests)
 
@@ -125,13 +125,15 @@ Prüft die reine Wiedergabelogik:
 - Fehlerflags setzen/löschen.
 - Unique-Index auf Datenbankebene lehnt Duplikate ab.
 
-### 3.7 PlaybackStateStoreTest (3 Tests, Robolectric)
+### 3.7 PlaybackStateStoreTest (5 Tests, Robolectric)
 
-- Leerer Speicher liefert sichere Standardwerte.
+- Leerer Speicher liefert sichere Standardwerte; der Standard-Repeat ist ausdrücklich `Player.REPEAT_MODE_ALL` (2).
 - Speichern/Laden über eine neue Instanz (Persistenz).
 - Ungültige gespeicherte Werte werden begrenzt (negative IDs/Positionen, Repeat außerhalb 0–2, Volume > 1).
+- **Migration:** Ein aus 1.0.0 stammender, nicht selbst gewählter Wert „Aus“ wird auf „Alle“ angehoben.
+- **Migration:** Ein ausdrücklich vom Nutzer gewählter Wert „Aus“ bleibt erhalten.
 
-**Dabei gefundener und behobener Fehler:** Ein ungültiger Repeat-Wert wurde zunächst mit `coerceIn(0, 2)` auf 2 (ONE) statt auf den Standardwert (ALL) geändert. Die Logik wurde korrigiert.
+**Dabei gefundener und behobener Fehler (1.0.1):** In 1.0.0 war `DEFAULT_REPEAT_MODE` fälschlich `0` (OFF) statt `2` (ALL), und `setRepeatMode` hatte einen vertauschten `coerceIn`-Bereich. Beides ist korrigiert und durch Regressionstests abgesichert.
 
 ---
 
@@ -141,7 +143,7 @@ Prüft die reine Wiedergabelogik:
 |---|---|
 | `assembleDebug` | erfolgreich |
 | `assembleRelease` (R8, Shrinking) | erfolgreich |
-| Unit-Tests im Release-Kontext (`testDebugUnitTest`) | 42/42 |
+| Unit-Tests im Release-Kontext (`testDebugUnitTest`) | 44/44 |
 | APK-Signatur v1/v2/v3 | verifiziert |
 | `aapt2 dump badging` | Paket, Version, min/target/compileSdk und Berechtigungen korrekt |
 | Room-Schemaexport | `app/schemas/com.baschar.videoplayer.data.AppDatabase/1.json` vorhanden |
@@ -206,7 +208,7 @@ Die folgenden Punkte sind **nicht getestet** und werden hier ausdrücklich als o
 ### 5.5 Installation
 
 - [ ] Installation der Release-APK auf einem Gerät.
-- [ ] Update von 1.0.0 auf eine neuere Version mit gleichem Schlüssel.
+- [ ] Update von 1.0.0 auf 1.0.1 mit gleichem Schlüssel; Standard-Wiederholung prüfen.
 - [ ] Erwartetes Scheitern eines Updates mit anderem Schlüssel (Debug → Release).
 - [ ] Deinstallation und Datenverlustverhalten.
 

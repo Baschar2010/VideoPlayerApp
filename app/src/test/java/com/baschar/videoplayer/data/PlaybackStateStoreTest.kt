@@ -1,6 +1,7 @@
 package com.baschar.videoplayer.data
 
 import android.content.Context
+import androidx.media3.common.Player
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -23,7 +24,9 @@ class PlaybackStateStoreTest {
         assertNull(snapshot.lastMediaId)
         assertEquals(0, snapshot.lastIndex)
         assertEquals(0L, snapshot.positionMs)
-        assertEquals(PlaybackStateStore.DEFAULT_REPEAT_MODE, snapshot.repeatMode)
+        // The product requirement is a default of repeat ALL, not OFF.
+        assertEquals(Player.REPEAT_MODE_ALL, snapshot.repeatMode)
+        assertEquals(2, PlaybackStateStore.DEFAULT_REPEAT_MODE)
         assertEquals(PlaybackStateStore.DEFAULT_VOLUME, snapshot.volume, 0.0001f)
         assertEquals(false, snapshot.playWhenReady)
     }
@@ -51,6 +54,33 @@ class PlaybackStateStoreTest {
     }
 
     @Test
+    fun legacyOffDefault_isUpgradedToRepeatAll() {
+        // Simulates v1.0.0, which persisted the accidental default OFF without any user choice.
+        context.getSharedPreferences("playback_state", Context.MODE_PRIVATE)
+            .edit()
+            .putInt("repeat_mode", 0)
+            .remove("repeat_mode_chosen")
+            .commit()
+
+        val snapshot = PlaybackStateStore(context).load()
+
+        assertEquals(Player.REPEAT_MODE_ALL, snapshot.repeatMode)
+    }
+
+    @Test
+    fun explicitOffChoice_isPreserved() {
+        context.getSharedPreferences("playback_state", Context.MODE_PRIVATE)
+            .edit()
+            .putInt("repeat_mode", 0)
+            .putBoolean("repeat_mode_chosen", true)
+            .commit()
+
+        val snapshot = PlaybackStateStore(context).load()
+
+        assertEquals(Player.REPEAT_MODE_OFF, snapshot.repeatMode)
+    }
+
+    @Test
     fun invalidStoredValues_areClamped() {
         val store = PlaybackStateStore(context)
         store.save(
@@ -69,7 +99,8 @@ class PlaybackStateStoreTest {
         assertNull(reloaded.lastMediaId)
         assertEquals(0, reloaded.lastIndex)
         assertEquals(0L, reloaded.positionMs)
-        assertEquals(PlaybackStateStore.DEFAULT_REPEAT_MODE, reloaded.repeatMode)
+        // Out-of-range repeat values fall back to the default (ALL), never to ONE or OFF.
+        assertEquals(Player.REPEAT_MODE_ALL, reloaded.repeatMode)
         assertEquals(1f, reloaded.volume, 0.0001f)
     }
 }
