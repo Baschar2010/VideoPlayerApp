@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -150,9 +151,23 @@ fun PlayerRoute(
         }
     }
 
-    val openVideosLauncher = rememberLauncherForActivityResult(OpenVideosContract()) { uris ->
+    // Primary path: the system photo picker shows the gallery and starts in multi-select mode.
+    // It needs no storage permission and returns the selected videos in selection order.
+    val galleryVideoLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(),
+    ) { uris ->
         if (uris.isNotEmpty()) playerViewModel.addVideos(uris)
     }
+    // Secondary path: the document picker for videos that are not indexed by the gallery.
+    val filesVideoLauncher = rememberLauncherForActivityResult(OpenVideosContract()) { uris ->
+        if (uris.isNotEmpty()) playerViewModel.addVideos(uris)
+    }
+    val launchGalleryPicker: () -> Unit = {
+        galleryVideoLauncher.launch(
+            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly),
+        )
+    }
+    val launchFilesPicker: () -> Unit = { filesVideoLauncher.launch(Unit) }
     val uiPrefs = remember {
         context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE)
     }
@@ -292,7 +307,10 @@ fun PlayerRoute(
 
             if (videos.isEmpty()) {
                 item(key = "empty_state") {
-                    EmptyState(onAdd = { openVideosLauncher.launch(Unit) })
+                    EmptyState(
+                        onAdd = launchGalleryPicker,
+                        onAddFromFiles = launchFilesPicker,
+                    )
                 }
             } else {
                 item(key = "player_card") {
@@ -314,7 +332,8 @@ fun PlayerRoute(
                     PlaylistHeader(
                         count = videos.size,
                         totalDurationMs = videos.sumOf { it.durationMs },
-                        onAdd = { openVideosLauncher.launch(Unit) },
+                        onAdd = launchGalleryPicker,
+                        onAddFromFiles = launchFilesPicker,
                         onClear = { showClearPlaylistDialog = true },
                     )
                 }
@@ -592,7 +611,7 @@ private fun ImportProgressCard(importState: ImportUiState) {
 }
 
 @Composable
-private fun EmptyState(onAdd: () -> Unit) {
+private fun EmptyState(onAdd: () -> Unit, onAddFromFiles: () -> Unit) {
     Card(
         colors = CardDefaults.cardColors(containerColor = SurfaceLow),
         border = BorderStroke(1.dp, OutlineSoft),
@@ -628,8 +647,8 @@ private fun EmptyState(onAdd: () -> Unit) {
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Wähle Videos aus deiner Galerie oder aus dem Dateispeicher. Die Dateien " +
-                    "werden nur gelesen, nie kopiert oder verändert.",
+                text = "Wähle mehrere Videos gleichzeitig aus deiner Galerie oder aus dem " +
+                    "Dateispeicher. Die Dateien werden nur gelesen, nie kopiert oder verändert.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextSecondary,
                 modifier = Modifier.fillMaxWidth(),
@@ -638,8 +657,18 @@ private fun EmptyState(onAdd: () -> Unit) {
             Button(onClick = onAdd) {
                 Icon(Icons.Filled.Add, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Videos hinzufügen")
+                Text("Videos aus Galerie auswählen")
             }
+            Spacer(Modifier.height(4.dp))
+            TextButton(onClick = onAddFromFiles) {
+                Text("Aus Dateien auswählen")
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Mehrfachauswahl möglich · ein Klick zum Hinzufügen",
+                style = MaterialTheme.typography.labelSmall,
+                color = TextMuted,
+            )
             Spacer(Modifier.height(10.dp))
             Text(
                 text = "Keine Werbung · kein Konto · keine Cloud",
@@ -991,6 +1020,7 @@ private fun PlaylistHeader(
     count: Int,
     totalDurationMs: Long,
     onAdd: () -> Unit,
+    onAddFromFiles: () -> Unit,
     onClear: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -1034,6 +1064,20 @@ private fun PlaylistHeader(
                 expanded = menuOpen,
                 onDismissRequest = { menuOpen = false },
             ) {
+                DropdownMenuItem(
+                    text = { Text("Aus Dateien hinzufügen") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Filled.VideoLibrary,
+                            contentDescription = null,
+                            tint = TextSecondary,
+                        )
+                    },
+                    onClick = {
+                        menuOpen = false
+                        onAddFromFiles()
+                    },
+                )
                 DropdownMenuItem(
                     text = { Text("Playlist leeren") },
                     leadingIcon = {

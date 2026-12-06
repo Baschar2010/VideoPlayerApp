@@ -1,6 +1,6 @@
 # Testdokumentation
 
-**Stand:** 6. Dezember 2026 · **Version:** 1.0.1 (VersionCode 2)
+**Stand:** 6. Dezember 2026 · **Version:** 1.0.2 (VersionCode 3)
 
 Dieses Dokument trennt sauber zwischen dem, was **tatsächlich automatisiert geprüft wurde**, und dem, was **auf echter Hardware noch aussteht**. Es werden keine nicht durchgeführten Tests als bestanden behauptet.
 
@@ -27,7 +27,7 @@ Es war **kein Android-Gerät** angeschlossen und **kein Emulator** installiert. 
 
 ```bash
 ./gradlew testDebugUnitTest
-# 44 Tests, 44 bestanden
+# 45 Tests, 45 bestanden
 
 ./gradlew assembleDebug
 # BUILD SUCCESSFUL
@@ -44,19 +44,19 @@ apksigner verify --verbose app/build/outputs/apk/release/app-release.apk
 | Eigenschaft | Wert |
 |---|---|
 | Datei | `app-release.apk` |
-| Größe | 3.647.730 Bytes |
-| SHA-256 | `4140f3dfb0621423d7460a8d777ce7c2f6b79b866316e89bffcad78f878baeb0` |
+| Größe | 3.648.997 Bytes |
+| SHA-256 | `c62fca877acb087bb5b89890c13aa1360a5cb66b97a66bbc04a8fa906b1d9b24` |
 | Signatur | v1 (JAR), v2, v3 |
 | Zertifikat SHA-256 | `c0eeaa593a6cf60f376eb7c30d6fcb4ef5f3970a475790694e0edf3bc8638c85` |
 | Paket | `com.baschar.videoplayer` |
-| versionName / versionCode | `1.0.1` / `2` |
+| versionName / versionCode | `1.0.2` / `3` |
 | minSdk / targetSdk / compileSdk | 21 / 35 / 36 |
 
 > Die Prüfsumme gilt nur für genau dieses Build-Artefakt. Jeder neue Build kann eine andere Prüfsumme haben; nach Änderungen muss sie neu berechnet und dokumentiert werden.
 
 ---
 
-## 3. Automatisierte Tests (44/44 bestanden)
+## 3. Automatisierte Tests (45/45 bestanden)
 
 ### 3.1 AppVersionTest (6 Tests)
 
@@ -114,11 +114,12 @@ Prüft die reine Wiedergabelogik:
 - Entfernen der Prüfsummenzeile aus angezeigten Release-Notizen.
 - Fallback bei leeren Notizen.
 
-### 3.6 PlaylistRepositoryTest (8 Tests, Robolectric + echtes Room/SQLite)
+### 3.6 PlaylistRepositoryTest (9 Tests, Robolectric + echtes Room/SQLite)
 
 - Hinzufügen mehrerer URIs inkl. Titel, Dauer und stabiler Reihenfolge.
 - Duplikate über mehrere Aufrufe werden ignoriert.
 - Duplikate innerhalb einer Auswahl werden dedupliziert.
+- **Zweite Mehrfachauswahl:** Bestehende Einträge bleiben unverändert und in ihrer Reihenfolge; ein Duplikat wird erkannt; neue Videos werden in Auswahlreihenfolge angehängt und nicht überschrieben.
 - Verschieben (0 → 2) inkl. Normalisierung von `sortOrder`.
 - Ungültige Verschiebeindizes verändern nichts.
 - Entfernen und Leeren betreffen nur die Playlist.
@@ -143,7 +144,7 @@ Prüft die reine Wiedergabelogik:
 |---|---|
 | `assembleDebug` | erfolgreich |
 | `assembleRelease` (R8, Shrinking) | erfolgreich |
-| Unit-Tests im Release-Kontext (`testDebugUnitTest`) | 44/44 |
+| Unit-Tests im Release-Kontext (`testDebugUnitTest`) | 45/45 |
 | APK-Signatur v1/v2/v3 | verifiziert |
 | `aapt2 dump badging` | Paket, Version, min/target/compileSdk und Berechtigungen korrekt |
 | Room-Schemaexport | `app/schemas/com.baschar.videoplayer.data.AppDatabase/1.json` vorhanden |
@@ -160,6 +161,7 @@ Die folgenden Punkte sind **nicht getestet** und werden hier ausdrücklich als o
 ### 5.1 Wiedergabe
 
 - [ ] Video aus Galerie/Dateispeicher tatsächlich abspielen.
+- [ ] Galerie-Button öffnet den Picker direkt im Mehrfachauswahlmodus (ohne zusätzliche Berechtigungsabfrage).
 - [ ] Mehrere Videos gleichzeitig auswählen und Reihenfolge prüfen.
 - [ ] Automatischer Übergang zum nächsten Video am Ende.
 - [ ] Repeat ALL/ONE/OFF auf einem echten Gerät.
@@ -208,7 +210,7 @@ Die folgenden Punkte sind **nicht getestet** und werden hier ausdrücklich als o
 ### 5.5 Installation
 
 - [ ] Installation der Release-APK auf einem Gerät.
-- [ ] Update von 1.0.0 auf 1.0.1 mit gleichem Schlüssel; Standard-Wiederholung prüfen.
+- [ ] Update von 1.0.1 auf 1.0.2 mit gleichem Schlüssel; neue Galerie-Mehrfachauswahl prüfen.
 - [ ] Erwartetes Scheitern eines Updates mit anderem Schlüssel (Debug → Release).
 - [ ] Deinstallation und Datenverlustverhalten.
 
@@ -226,6 +228,7 @@ Die folgenden Punkte sind **nicht getestet** und werden hier ausdrücklich als o
 ### Wiedergabe
 
 - [ ] App starten, Videos über den System-Picker hinzufügen.
+- [ ] Galerie-Button: Mehrfachauswahl ist sofort möglich, mehrere Videos markieren und mit einem Klick hinzufügen.
 - [ ] Prüfen: Titel, Dauer, Vorschaubild, Nummerierung.
 - [ ] Abspielen, pausieren, fortsetzen.
 - [ ] Vor/Zurück innerhalb der Playlist.

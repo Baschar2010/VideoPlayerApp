@@ -88,6 +88,37 @@ class PlaylistRepositoryTest {
     }
 
     @Test
+    fun addUris_appendsNewSelectionAndKeepsExistingItemsInOrder() = runTest {
+        val first = repository.addUris(
+            listOf(
+                Uri.parse("content://test/a.mp4"),
+                Uri.parse("content://test/b.mp4"),
+            ),
+        )
+        val existingIds = first.addedItems.map { it.id }
+
+        // Second multi-selection: one duplicate plus two new videos, deliberately out of name order.
+        val second = repository.addUris(
+            listOf(
+                Uri.parse("content://test/b.mp4"),
+                Uri.parse("content://test/d.mp4"),
+                Uri.parse("content://test/c.mp4"),
+            ),
+        )
+
+        assertEquals(2, second.added)
+        assertEquals(1, second.duplicates)
+        assertEquals(0, second.failed)
+
+        val items = repository.snapshot()
+        // Existing entries stay first, in their original order, and are not overwritten.
+        assertEquals(listOf("a.mp4", "b.mp4", "d.mp4", "c.mp4"), items.map { it.title })
+        assertEquals(existingIds, items.take(2).map { it.id })
+        // New entries follow the order of the selection.
+        assertEquals(listOf(1024L, 2048L, 3072L, 4096L), items.map { it.sortOrder })
+    }
+
+    @Test
     fun move_reordersItemsAndNormalizesSortOrder() = runTest {
         repository.addUris(
             listOf(

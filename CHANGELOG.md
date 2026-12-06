@@ -5,6 +5,36 @@ Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0
 
 ---
 
+## [1.0.2] – 2026-12-06
+
+Funktionsversion für die Videoauswahl. Die Galerie öffnet jetzt direkt im Mehrfachauswahlmodus, und alle markierten Videos werden mit einem Klick an die bestehende Playlist angehängt.
+
+### Hinzugefügt
+
+- **Galerie-Mehrfachauswahl:** Der primäre Button öffnet den Android Photo Picker (`PickMultipleVisualMedia` mit `VideoOnly`). Die Mehrfachauswahl ist sofort beim Öffnen möglich; es wird keine Speicher- oder Medienberechtigung benötigt.
+- **Ein Klick zum Hinzufügen:** Nach dem Markieren mehrerer Videos werden alle ausgewählten Einträge gemeinsam übernommen.
+- **Zusätzlicher Dateiauswahl-Weg:** „Aus Dateien auswählen“ (Leerzustand) und „Aus Dateien hinzufügen“ (Playlist-Menü) öffnen weiterhin den SAF-Dokumenten-Picker als Alternative für Videos, die nicht in der Galerie indexiert sind.
+- **Regressionstest für das Anhängen:** Eine zweite Mehrfachauswahl mit einem Duplikat und zwei neuen Videos prüft, dass bestehende Einträge unverändert und in ihrer Reihenfolge erhalten bleiben und neue Einträge in Auswahlreihenfolge angehängt werden.
+
+### Geändert
+
+- Der Leerzustand erklärt die Mehrfachauswahl und trennt die Galerie- von der Dateiauswahl.
+- `versionCode` 2 → 3, `versionName` 1.0.1 → 1.0.2.
+- Automatisierte Tests: 45/45 bestanden (bisher 44).
+
+### Erhalten
+
+- Playlist, Reihenfolge, Entfernen/Leeren, Duplikatbehandlung und Fehlerflags bleiben unverändert.
+- Hintergrundwiedergabe, Medienbenachrichtigung, Lock-Screen-/Bluetooth-Steuerung, Endlosschleife und Update-System bleiben unverändert.
+- Vorhandene Playlist-Einträge werden beim Hinzufügen weder gelöscht noch überschrieben.
+
+### Sicherheit
+
+- Keine Änderung am Signaturschlüssel; Zertifikat-SHA-256 unverändert `c0eeaa593a6cf60f376eb7c30d6fcb4ef5f3970a475790694e0edf3bc8638c85`.
+- Releases 1.0.0 und 1.0.1 bleiben unverändert veröffentlicht; 1.0.2 ist ein separates Release mit eigener Prüfsumme.
+
+---
+
 ## [1.0.1] – 2026-12-06
 
 Fehlerbehebungsversion. Behebt zwei bestätigte Fehler, die in 1.0.0 die geforderte Standard-Wiederholung „Alle“ verhindert haben.

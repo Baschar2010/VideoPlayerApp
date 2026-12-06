@@ -1,6 +1,6 @@
 # Architektur
 
-Dieses Dokument beschreibt den Aufbau von **VideoPlayerApp 1.0.1** und die Regeln, die bei Erweiterungen eingehalten werden sollten.
+Dieses Dokument beschreibt den Aufbau von **VideoPlayerApp 1.0.2** und die Regeln, die bei Erweiterungen eingehalten werden sollten.
 
 ---
 

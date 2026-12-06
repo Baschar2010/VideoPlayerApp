@@ -100,20 +100,20 @@ cd VideoPlayerApp
 Benennung:
 
 ```text
-VideoPlayerApp-v1.0.1.apk
-VideoPlayerApp-v1.0.1.apk.sha256
+VideoPlayerApp-v1.0.2.apk
+VideoPlayerApp-v1.0.2.apk.sha256
 ```
 
 Inhalt der `.sha256`-Datei (eine Zeile, damit Kompatibilität mit gängigen Prüfwerkzeugen besteht):
 
 ```text
-4140f3dfb0621423d7460a8d777ce7c2f6b79b866316e89bffcad78f878baeb0  VideoPlayerApp-v1.0.1.apk
+c62fca877acb087bb5b89890c13aa1360a5cb66b97a66bbc04a8fa906b1d9b24  VideoPlayerApp-v1.0.2.apk
 ```
 
 Der Release-Text enthält zusätzlich eine maschinenlesbare Zeile:
 
 ```text
-SHA256: 4140f3dfb0621423d7460a8d777ce7c2f6b79b866316e89bffcad78f878baeb0
+SHA256: c62fca877acb087bb5b89890c13aa1360a5cb66b97a66bbc04a8fa906b1d9b24
 ```
 
 Die App akzeptiert die Prüfsumme aus dem Release-Text **oder** aus der `.sha256`-Datei. Widersprechen sich beide, wird der Download verworfen.
@@ -128,17 +128,17 @@ Die App akzeptiert die Prüfsumme aus dem Release-Text **oder** aus der `.sha256
 
 ```powershell
 # Im Repository-Verzeichnis
-gh release create v1.0.1 `
-  "..\work\release\VideoPlayerApp-v1.0.1.apk" `
-  "..\work\release\VideoPlayerApp-v1.0.1.apk.sha256" `
-  --title "VideoPlayerApp v1.0.1" `
-  --notes-file "..\work\release\notes-v1.0.1.md"
+gh release create v1.0.2 `
+  "..\work\release\VideoPlayerApp-v1.0.2.apk" `
+  "..\work\release\VideoPlayerApp-v1.0.2.apk.sha256" `
+  --title "VideoPlayerApp v1.0.2" `
+  --notes-file "..\work\release\notes-v1.0.2.md"
 ```
 
 ### Variante B: Web-Oberfläche
 
 1. Repository → Releases → „Draft a new release“.
-2. Tag `v1.0.1` erstellen (Ziel: `main`).
+2. Tag `v1.0.2` erstellen (Ziel: `main`).
 3. Titel und Beschreibung einfügen.
 4. APK und `.sha256` als Assets hochladen.
 5. **Nicht** als Pre-Release markieren, wenn es die stabile Version ist.
@@ -147,7 +147,7 @@ gh release create v1.0.1 `
 ### Release-Text-Vorlage
 
 ```markdown
-## VideoPlayerApp v1.0.1
+## VideoPlayerApp v1.0.2
 
 Lokaler Video-Player mit Playlist, Endlosschleife,
 Hintergrundwiedergabe und sicheren GitHub-Updates.
@@ -165,10 +165,10 @@ Hintergrundwiedergabe und sicheren GitHub-Updates.
 3. Installation aus der gewählten Quelle erlauben.
 
 ### Prüfsumme
-SHA256: 4140f3dfb0621423d7460a8d777ce7c2f6b79b866316e89bffcad78f878baeb0
+SHA256: c62fca877acb087bb5b89890c13aa1360a5cb66b97a66bbc04a8fa906b1d9b24
 
 ### Ehrlicher Testhinweis
-44 automatisierte Tests bestanden; Build und Signatur geprüft.
+45 automatisierte Tests bestanden; Build und Signatur geprüft.
 Ein Test auf echter Hardware war in der Build-Umgebung nicht möglich.
 Details: docs/TESTING.md
 ```
@@ -197,7 +197,7 @@ gh api repos/Baschar2010/VideoPlayerApp/releases/latest `
 Erwartet:
 
 - `draft: false`, `prerelease: false`.
-- `tag_name` z. B. `v1.0.1`.
+- `tag_name` z. B. `v1.0.2`.
 - Assets enthalten die APK und die `.sha256`-Datei.
 - Die Asset-URLs zeigen auf `github.com` bzw. die GitHub-Content-Hosts.
 

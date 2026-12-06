@@ -15,7 +15,7 @@
 
 ## Kurzüberblick
 
-- **App:** VideoPlayerApp 1.0.1, Paket `com.baschar.videoplayer`.
+- **App:** VideoPlayerApp 1.0.2, Paket `com.baschar.videoplayer`.
 - **Stack:** Kotlin, Jetpack Compose, Media3/ExoPlayer, Room, WorkManager.
 - **Minimum:** Android 5.0 (API 21).
 - **Lizenz:** MIT.
@@ -24,7 +24,7 @@
 
 ## Ehrlicher Status
 
-- 44 automatisierte Tests bestanden.
+- 45 automatisierte Tests bestanden.
 - Debug- und Release-Build erfolgreich, Release-APK signiert (v1/v2/v3).
 - **Kein Test auf echtem Gerät oder Emulator** in der Build-Umgebung.
 - Update-Installation und Hintergrundwiedergabe sind implementiert, aber nicht auf Hardware verifiziert.

@@ -1,6 +1,6 @@
 # Datenschutzerklärung / Privacy Policy
 
-**VideoPlayerApp** · Paketkennung `com.baschar.videoplayer` · Version 1.0.1
+**VideoPlayerApp** · Paketkennung `com.baschar.videoplayer` · Version 1.0.2
 Verantwortlich: **Baschar2010** · Kontakt: [GitHub Issues](https://github.com/Baschar2010/VideoPlayerApp/issues)
 Stand: **6. Dezember 2026**
 
@@ -61,7 +61,7 @@ https://api.github.com/repos/Baschar2010/VideoPlayerApp/releases/latest
 Dabei werden an GitHub übertragen:
 
 - deine **IP-Adresse** (technisch notwendig für jede Internetverbindung),
-- der **User-Agent** der App (z. B. `VideoPlayerApp/1.0.1`),
+- der **User-Agent** der App (z. B. `VideoPlayerApp/1.0.2`),
 - Datum und Uhrzeit der Anfrage,
 - die von GitHub zurückgegebene Release-Information.
 

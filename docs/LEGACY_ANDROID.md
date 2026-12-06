@@ -55,7 +55,7 @@ Eine **separate Legacy-App** wäre denkbar, aber mit erheblichem Aufwand und Fun
 - Update-Prüfung über `HttpURLConnection` mit TLS 1.2; ältere Geräte brauchen ggf. einen Proxy oder schaffen die Verbindung nicht.
 - Kein WorkManager: `AlarmManager` + `BroadcastReceiver` für periodische Prüfungen.
 
-### Funktionsverluste gegenüber 1.0.1
+### Funktionsverluste gegenüber 1.0.2
 
 - Keine moderne Compose-Oberfläche.
 - Eingeschränkte Lock-Screen-/Bluetooth-Steuerung, abhängig vom Hersteller.

@@ -4,9 +4,9 @@ Ein moderner, werbefreier Video-Player für **deine eigenen Videos** – mit Pla
 
 Entwickelt mit Kotlin, Jetpack Compose, Media3/ExoPlayer und Room. Keine Cloud, kein Konto, keine Werbung, keine Tracker, keine kostenpflichtigen Dienste.
 
-> **Aktuelle Version:** 1.0.1 (VersionCode 2) · **Release:** v1.0.1 · 6. Dezember 2026
+> **Aktuelle Version:** 1.0.2 (VersionCode 3) · **Release:** v1.0.2 · 6. Dezember 2026
 >
-> **Wichtig zur Ehrlichkeit:** Die App wurde vollständig gebaut und mit 44 automatisierten Unit-/Datenbanktests geprüft. Ein Test auf einem echten Android-Gerät oder Emulator war in dieser Umgebung **nicht möglich** (kein Gerät, kein Emulator installiert). Details und die vollständige Testmatrix stehen in [docs/TESTING.md](docs/TESTING.md).
+> **Wichtig zur Ehrlichkeit:** Die App wurde vollständig gebaut und mit 45 automatisierten Unit-/Datenbanktests geprüft. Ein Test auf einem echten Android-Gerät oder Emulator war in dieser Umgebung **nicht möglich** (kein Gerät, kein Emulator installiert). Details und die vollständige Testmatrix stehen in [docs/TESTING.md](docs/TESTING.md).
 
 ---
 
@@ -40,7 +40,9 @@ Entwickelt mit Kotlin, Jetpack Compose, Media3/ExoPlayer und Room. Keine Cloud, 
 
 ### Playlist
 
-- Mehrere Videos gleichzeitig hinzufügen.
+- **Mehrere Videos gleichzeitig hinzufügen:** Der primäre Button öffnet die Galerie direkt im Mehrfachauswahlmodus (Android Photo Picker, ohne Speicherberechtigung). Markierte Videos werden mit einem Klick angehängt.
+- Vorhandene Playlist-Einträge bleiben dabei erhalten und behalten ihre Reihenfolge; neue Videos werden in Auswahlreihenfolge angehängt.
+- Alternativer Dateiauswahl-Weg über das Storage Access Framework für Videos, die nicht in der Galerie erscheinen.
 - Entfernen einzelner Einträge, komplette Playlist leeren (Originaldateien bleiben unberührt).
 - Reihenfolge ändern (nach oben/nach unten); die Reihenfolge wird dauerhaft gespeichert.
 - Aktuelles Video wird hervorgehoben, inklusive Nummer, Titel, Dauer und Fehlerhinweis.
@@ -80,11 +82,11 @@ Entwickelt mit Kotlin, Jetpack Compose, Media3/ExoPlayer und Room. Keine Cloud, 
 ## Installation
 
 1. Öffne die [Releases](https://github.com/Baschar2010/VideoPlayerApp/releases/latest).
-2. Lade `VideoPlayerApp-v1.0.1.apk` und die zugehörige `.sha256`-Datei herunter.
+2. Lade `VideoPlayerApp-v1.0.2.apk` und die zugehörige `.sha256`-Datei herunter.
 3. Prüfe optional die Prüfsumme (Windows PowerShell):
 
    ```powershell
-   Get-FileHash .\VideoPlayerApp-v1.0.1.apk -Algorithm SHA256
+   Get-FileHash .\VideoPlayerApp-v1.0.2.apk -Algorithm SHA256
    ```
 
    Sie muss mit dem Inhalt der `.sha256`-Datei übereinstimmen.
@@ -156,16 +158,16 @@ Details und Meldeweg für Sicherheitslücken: [SECURITY.md](SECURITY.md).
 
 ### Release-Format für Maintainer
 
-Release-Tag: `v1.0.1` (muss zur APK-`versionName` passen). Release-Text enthält:
+Release-Tag: `v1.0.2` (muss zur APK-`versionName` passen). Release-Text enthält:
 
 ```text
-SHA256: 4140f3dfb0621423d7460a8d777ce7c2f6b79b866316e89bffcad78f878baeb0
+SHA256: c62fca877acb087bb5b89890c13aa1360a5cb66b97a66bbc04a8fa906b1d9b24
 
 ## Änderungen
 - ...
 ```
 
-Zusätzlich wird `VideoPlayerApp-v1.0.1.apk.sha256` als Asset hochgeladen. Für kritische Sicherheitsupdates wird `[SECURITY]` oder `[CRITICAL]` in den Titel/Text geschrieben.
+Zusätzlich wird `VideoPlayerApp-v1.0.2.apk.sha256` als Asset hochgeladen. Für kritische Sicherheitsupdates wird `[SECURITY]` oder `[CRITICAL]` in den Titel/Text geschrieben.
 
 ---
 
@@ -241,13 +243,13 @@ Ergebnis: `app/build/outputs/apk/release/app-release.apk`.
 
 Aktueller Stand (automatisiert, JVM/Robolectric):
 
-- **44 von 44 Tests bestanden** (`testDebugUnitTest`)
+- **45 von 45 Tests bestanden** (`testDebugUnitTest`)
 - **Debug- und Release-Build erfolgreich** (`assembleDebug`, `assembleRelease`, inklusive R8/ProGuard und Ressourcen-Shrinking)
 - **Release-APK signiert und verifiziert** (APK Signature Scheme v1, v2 und v3)
-- APK-Größe: 3.647.730 Bytes
-- SHA-256: `4140f3dfb0621423d7460a8d777ce7c2f6b79b866316e89bffcad78f878baeb0`
+- APK-Größe: 3.648.997 Bytes
+- SHA-256: `c62fca877acb087bb5b89890c13aa1360a5cb66b97a66bbc04a8fa906b1d9b24`
 
-Abgedeckt: Versionsvergleich, Update-Erinnerungslogik, GitHub-URL-Validierung, Prüfsummen-Parsing, Release-JSON, Wiederholungs-/Navigationsregeln, Fehler-Skip-Regeln, Formatierungen, Room-Playlist (hinzufügen, Duplikate, Reihenfolge, Verschieben, Entfernen, Fehlerflags), Persistenz des Wiedergabezustands.
+Abgedeckt: Versionsvergleich, Update-Erinnerungslogik, GitHub-URL-Validierung, Prüfsummen-Parsing, Release-JSON, Wiederholungs-/Navigationsregeln, Fehler-Skip-Regeln, Formatierungen, Room-Playlist (hinzufügen, Duplikate, Reihenfolge, Verschieben, Entfernen, Fehlerflags, Anhängen einer zweiten Mehrfachauswahl ohne Überschreiben), Persistenz des Wiedergabezustands.
 
 **Nicht auf echter Hardware getestet:** Hintergrundwiedergabe bei Bildschirmsperre, Bluetooth-Tasten, Anruf-Unterbrechung, Benachrichtigungssteuerung, Update-Download/-Installation, verschiedene Android-Versionen und Gerätehersteller. Das ist keine Behauptung, dass diese Funktionen fehlerfrei seien – die Media3-/Android-APIs sind implementiert, aber der Praxistest steht aus.
 
@@ -261,7 +263,7 @@ Vollständige Testmatrix und manuelle Checkliste: [docs/TESTING.md](docs/TESTING
 - **Kein echter Gerätetest** in dieser Umgebung (siehe oben).
 - **Update-Ende-zu-Ende-Test** ist erst mit einem neueren Release als der installierten Version möglich. Die Logik ist unit-getestet, der Installationsdialog auf Hardware nicht.
 - **Debug- und Release-Signatur sind nicht austauschbar.** Ein Wechsel erfordert eine Neuinstallation.
-- **Kein Vollbild-/PiP-Modus, keine Untertitel-/Audiospur-Auswahl, keine Ordnerüberswachung, keine Suche** in Version 1.0.1. Diese Funktionen können modular in Phase 2 ergänzt werden.
+- **Kein Vollbild-/PiP-Modus, keine Untertitel-/Audiospur-Auswahl, keine Ordnerüberswachung, keine Suche** in Version 1.0.2. Diese Funktionen können modular in Phase 2 ergänzt werden.
 - **Thumbnails** hängen vom Dokumentanbieter und Codec ab; bei exotischen Formaten kann das Vorschaubild fehlen, die Wiedergabe aber funktionieren.
 - **Keine garantierte Wiedergabe jedes Codecs:** ExoPlayer nutzt die Codecs des Geräts. Nicht unterstützte Formate werden verständlich gemeldet und übersprungen.
 - **Update-Prüfung benötigt Internet.** Ohne Netz bleibt die App vollständig nutzbar; die Prüfung wird später wiederholt.
