@@ -1,0 +1,84 @@
+# Changelog
+
+Alle wesentlichen Änderungen dieses Projekts werden hier dokumentiert.
+Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/); Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
+
+---
+
+## [1.0.0] – 2026-12-06
+
+Erste öffentliche Version. Vollständiger, offline nutzbarer Video-Player für eigene Videos.
+
+### Hinzugefügt
+
+**Wiedergabe**
+
+- Wiedergabe lokaler Videos über das Storage Access Framework (`content://`-URIs), ohne Speicherberechtigungen.
+- Eigene dunkle Jetpack-Compose-Oberfläche mit Video-Fläche, Titel, Positions- und Daueranzeige.
+- Play/Pause, vorheriges/nächstes Video, Seek-Leiste, Lautstärkeregler, Stummschaltung.
+- Wiederholungsmodi Alle / Eins / Aus, Standard **Alle**.
+- Automatische Endlosschleife über die native Media3-Playlist.
+- Fehler-Skip: Beschädigte Dateien stoppen nicht die Playlist; Fehler werden am Eintrag angezeigt.
+
+**Playlist**
+
+- Mehrfachauswahl von Videos, Hinzufügen ohne künstliche Obergrenze.
+- Entfernen einzelner Einträge und Leeren der Playlist, ohne Originaldateien zu verändern.
+- Verschieben nach oben/unten mit dauerhaft gespeicherter Reihenfolge.
+- Hervorhebung des aktuellen Videos, Nummerierung, Anzahl und Gesamtdauer.
+- Lokal erzeugte Vorschaubilder über Coil/MediaMetadataRetriever.
+
+**Hintergrund und Systemsteuerung**
+
+- Ein zentraler ExoPlayer im `PlaybackService` (Media3 `MediaSessionService`).
+- Medienbenachrichtigung mit Play/Pause und Zurück/Weiter.
+- Lock-Screen- und Bluetooth-Mediensteuerung über die MediaSession.
+- Audio-Fokus-Behandlung, Pause bei Kopfhörer-Abstecken, `onPlaybackResumption`.
+- Persistenz von Playlist, letztem Video, Position, Wiederholungsmodus, Lautstärke und Wiedergabezustand.
+
+**Updates**
+
+- Prüfung ausschließlich gegen offizielle GitHub-Releases von `Baschar2010/VideoPlayerApp`.
+- WorkManager-Prüfung (täglich, erste nach 12 h) plus Prüfung beim App-Öffnen (max. alle 12 h).
+- Versionsvergleich, Anzeige von installierter/neuer Version, Datum und Änderungen.
+- Dialog „Ein neues Update ist verfügbar!“ mit „Update ansehen“, „Später“, Download und Installation.
+- Keine wiederholten Hinweise für gesehene Versionen; „Später“ gilt 24 Stunden.
+- Markierung kritischer Sicherheitsupdates über `[CRITICAL]`/`[SECURITY]`.
+- Download nur von erlaubten GitHub-Hosts, HTTPS-Zwang, Größenlimits.
+- SHA-256- und Signaturzertifikat-Prüfung vor der Installation; Installation nur nach Nutzerbestätigung.
+
+**Recht und Dokumentation**
+
+- In-App-Dialoge zu Datenschutz, Berechtigungen, Open-Source-Lizenzen und Über die App.
+- `README.md`, `PRIVACY.md`, `SECURITY.md`, `COPYRIGHT.md`, `THIRD_PARTY_LICENSES.md`, `LICENSE`.
+- `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `docs/LEGACY_ANDROID.md`, `docs/RELEASE.md`.
+
+**Qualität**
+
+- 42 automatisierte Unit-/Robolectric-Tests.
+- Room-Schemaexport (`app/schemas/.../1.json`) für sichere künftige Migrationen.
+- R8/ProGuard- und Ressourcen-Shrinking im Release-Build.
+- Signierte Release-APK (v1/v2/v3).
+
+### Bekannte Einschränkungen
+
+- Kein Test auf echter Hardware oder Emulator in der Build-Umgebung; siehe `docs/TESTING.md`.
+- Android 5.0 (API 21) ist das Minimum; Android 4.x/3.x werden nicht unterstützt (siehe `docs/LEGACY_ANDROID.md`).
+- Kein Vollbild/PiP, keine Untertitel-/Audiospurwahl, keine Suche/Sortierung, kein Ordner-Watching in 1.0.0.
+- Update-Installationsablauf ist logisch getestet, aber nicht Ende-zu-Ende auf einem Gerät.
+
+### Sicherheit
+
+- Keine stillen Installationen, kein Root, keine Umgehung des Android-Paketinstallers.
+- Keine Speicherberechtigungen, keine Werbe-/Analyse-SDKs, kein Backup der App-Daten.
+- Release-Signaturzertifikat: SHA-256 `c0eeaa593a6cf60f376eb7c30d6fcb4ef5f3970a475790694e0edf3bc8638c85`.
+
+---
+
+## Geplant (nicht Teil von 1.0.0)
+
+Diese Punkte sind Absichten, keine Zusagen. Jede Änderung wird einzeln getestet und dokumentiert.
+
+- Phase 2: Vollbild/PiP, Untertitel, Audiospuren, Suche, Sortierung, Wiedergabegeschwindigkeit.
+- Phase 3: Evaluierung einer separaten Legacy-App für Android 4.x (eigene Codebasis).
+- Phase 4: Barrierefreiheit, weitere Sprachen, zusätzliche automatisierte Tests, Release-Automatisierung.
