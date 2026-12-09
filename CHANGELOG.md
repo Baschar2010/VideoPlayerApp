@@ -5,6 +5,46 @@ Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0
 
 ---
 
+## [1.1.0] – 2026-12-09
+
+Große Funktionsversion: In-App-Galerie mit Vorschau, beliebig viele Playlists, eine **Wiederholungsanzahl pro einzelnem Video** sowie Vollbild, PiP, Untertitel, Geschwindigkeit und Bibliotheksfunktionen.
+
+### Hinzugefügt
+
+- **Wiederholungsanzahl pro Video (wichtigste Neuerung):** Für jedes Video lässt sich einzeln festlegen, wie oft es abgespielt wird – **1× (aus / einmal), 2×, 5×, 10×, eine frei eingegebene Zahl von 1 bis 10 oder unendlich**. Nach Erreichen der Anzahl geht die Playlist normal weiter. Gilt auch für das letzte Video und bei automatischen Übergängen; manuelles Überspringen zählt nicht als abgeschlossene Wiedergabe.
+- **In-App-Galerie:** große Vorschaubilder aus `MediaStore.Video`, große Vorschau **mit Wiedergabe vor der Auswahl**, klare Mehrfachauswahl-Markierungen und Ein-Klick-Übernahme aller markierten Videos. Photo Picker und SAF-Dateiauswahl bleiben als Fallback erhalten.
+- **Unbegrenzt viele Playlists:** erstellen, benennen, umbenennen, löschen und wechseln. Videos zwischen Playlists verschieben; Reihenfolge innerhalb einer Playlist ändern. Die letzte Playlist ist vor dem Löschen geschützt. Beim Start wird die zuletzt aktive Playlist wiederhergestellt.
+- **Getrennte Wiedergabezustände pro Playlist** (letztes Video, Position, Lautstärke, Geschwindigkeit, Shuffle, Wiederholungsmodus) sowie **eine eigene Wiedergabeposition pro Video**.
+- **Bibliothek:** Suche, Sortierung nach Name/Datum/Größe/Dauer, Favoriten, zuletzt gespielt und eine reine Prüfung auf fehlende bzw. verschobene Dateien.
+- **Player:** Vollbild, Picture-in-Picture, Geschwindigkeit 0,5×–2×, eingebettete und externe Untertitel, Shuffle sowie Doppeltipp-Seek und vertikale Helligkeits-/Lautstärkegesten im Vollbild.
+- **Design:** Hell/Dunkel/System in den Einstellungen, dauerhaft gespeichert; Layout für Hoch- und Querformat.
+
+### Geändert
+
+- **Datenbank Version 2:** neue `playlists`-Tabelle, `playlistId`-Fremdschlüssel mit `ON DELETE CASCADE`, eindeutige Kombination `(playlistId, uri)` und neue Spalten `playCount`, `positionMs`, `sizeBytes`, `missing`. Die Migration 1→2 erhält alle vorhandenen Videos, IDs, Reihenfolgen, Titel, Dauern und Fehlerflags und legt die bisherige Playlist als „Meine Playlist“ an.
+- Einstellungen, Layout und Farben folgen nun einem semantischen Hell-/Dunkel-Theme.
+- `versionCode` 3 → 4, `versionName` 1.0.2 → 1.1.0.
+- Automatisierte Tests: **69/69 bestanden** (bisher 45), inklusive echter v1→v2-Migration und Tests für die Wiederholungsanzahl.
+
+### Erhalten
+
+- Hintergrundwiedergabe, Medienbenachrichtigung, Lock-Screen-/Bluetooth-Steuerung, Endlosschleife und das automatische GitHub-Update-System bleiben unverändert.
+- Es werden weiterhin **keine Originaldateien kopiert, verschoben, verändert oder gelöscht**.
+- Keine Cloud, keine Werbung, keine Tracker, keine kostenpflichtigen Dienste.
+
+### Bekannte Einschränkungen
+
+- **Kein Test auf echter Hardware oder Emulator** in dieser Umgebung. Galerie-Vorschau, PiP, Gesten, Untertitel, Hintergrundwiedergabe und die Wiederholungsanzahl sind logisch/automatisiert getestet, aber nicht auf einem Gerät verifiziert.
+- Die Galerie benötigt auf Android 13+ `READ_MEDIA_VIDEO` (auf Android ≤12 `READ_EXTERNAL_STORAGE`); bei Verweigerung bleiben Photo Picker und Dateiauswahl nutzbar.
+- Externe Untertitel werden nur referenziert, nicht in die App kopiert.
+
+### Sicherheit
+
+- Keine Änderung am Signaturschlüssel; Zertifikat-SHA-256 unverändert `c0eeaa593a6cf60f376eb7c30d6fcb4ef5f3970a475790694e0edf3bc8638c85`.
+- Releases 1.0.0, 1.0.1 und 1.0.2 bleiben unverändert veröffentlicht; 1.1.0 ist ein separates Release mit eigener Prüfsumme.
+
+---
+
 ## [1.0.2] – 2026-12-06
 
 Funktionsversion für die Videoauswahl. Die Galerie öffnet jetzt direkt im Mehrfachauswahlmodus, und alle markierten Videos werden mit einem Klick an die bestehende Playlist angehängt.

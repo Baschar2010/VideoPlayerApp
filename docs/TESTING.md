@@ -1,6 +1,6 @@
 # Testdokumentation
 
-**Stand:** 6. Dezember 2026 · **Version:** 1.0.2 (VersionCode 3)
+**Stand:** 9. Dezember 2026 · **Version:** 1.1.0 (VersionCode 4)
 
 Dieses Dokument trennt sauber zwischen dem, was **tatsächlich automatisiert geprüft wurde**, und dem, was **auf echter Hardware noch aussteht**. Es werden keine nicht durchgeführten Tests als bestanden behauptet.
 
@@ -27,7 +27,7 @@ Es war **kein Android-Gerät** angeschlossen und **kein Emulator** installiert. 
 
 ```bash
 ./gradlew testDebugUnitTest
-# 45 Tests, 45 bestanden
+# 69 Tests, 69 bestanden
 
 ./gradlew assembleDebug
 # BUILD SUCCESSFUL
@@ -35,7 +35,7 @@ Es war **kein Android-Gerät** angeschlossen und **kein Emulator** installiert. 
 ./gradlew assembleRelease
 # BUILD SUCCESSFUL (R8 + Ressourcen-Shrinking)
 
-apksigner verify --verbose app/build/outputs/apk/release/app-release.apk
+apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
 # Verifies: true (v1, v2, v3)
 ```
 
@@ -43,20 +43,20 @@ apksigner verify --verbose app/build/outputs/apk/release/app-release.apk
 
 | Eigenschaft | Wert |
 |---|---|
-| Datei | `app-release.apk` |
-| Größe | 3.648.997 Bytes |
-| SHA-256 | `c62fca877acb087bb5b89890c13aa1360a5cb66b97a66bbc04a8fa906b1d9b24` |
+| Datei | `VideoPlayerApp-v1.1.0.apk` |
+| Größe | 3.875.771 Bytes |
+| SHA-256 | `95733b2d11c3cdb4878c0e8e2c8822aac4c16fe84a07ea5335ec49ea46d5a9be` |
 | Signatur | v1 (JAR), v2, v3 |
 | Zertifikat SHA-256 | `c0eeaa593a6cf60f376eb7c30d6fcb4ef5f3970a475790694e0edf3bc8638c85` |
 | Paket | `com.baschar.videoplayer` |
-| versionName / versionCode | `1.0.2` / `3` |
+| versionName / versionCode | `1.1.0` / `4` |
 | minSdk / targetSdk / compileSdk | 21 / 35 / 36 |
 
 > Die Prüfsumme gilt nur für genau dieses Build-Artefakt. Jeder neue Build kann eine andere Prüfsumme haben; nach Änderungen muss sie neu berechnet und dokumentiert werden.
 
 ---
 
-## 3. Automatisierte Tests (45/45 bestanden)
+## 3. Automatisierte Tests (69/69 bestanden)
 
 ### 3.1 AppVersionTest (6 Tests)
 
@@ -93,7 +93,7 @@ Prüft Release-JSON, Prüfsummen und URL-Sicherheit:
 - Release-Seiten-Validierung nur für das eigene Repository.
 - Extraktion der Prüfsumme aus dem Release-Text (`SHA256: …`, `Prüfsumme = …`).
 
-### 3.4 PlaybackRulesTest (8 Tests)
+### 3.4 PlaybackRulesTest (11 Tests)
 
 Prüft die reine Wiedergabelogik:
 
@@ -105,6 +105,7 @@ Prüft die reine Wiedergabelogik:
 - Leere/ungültige Indizes.
 - Fehler-Skip zum nächsten nicht fehlgeschlagenen Eintrag.
 - Stopp, wenn alle Einträge fehlgeschlagen sind.
+- **Wiederholungsanzahl pro Video:** 1× wiederholt nicht; 2/5/10 wiederholen bis zur konfigurierten Anzahl und dann nicht mehr; negative Werte verhalten sich wie 1×; `0` wiederholt unendlich.
 
 ### 3.5 FormattersTest (5 Tests)
 
@@ -114,27 +115,48 @@ Prüft die reine Wiedergabelogik:
 - Entfernen der Prüfsummenzeile aus angezeigten Release-Notizen.
 - Fallback bei leeren Notizen.
 
-### 3.6 PlaylistRepositoryTest (9 Tests, Robolectric + echtes Room/SQLite)
+### 3.6 PlaylistRepositoryTest (19 Tests, Robolectric + echtes Room/SQLite)
 
+- Standard-Playlist wird beim ersten Start angelegt und eine vorhandene Auswahl beibehalten.
 - Hinzufügen mehrerer URIs inkl. Titel, Dauer und stabiler Reihenfolge.
-- Duplikate über mehrere Aufrufe werden ignoriert.
-- Duplikate innerhalb einer Auswahl werden dedupliziert.
-- **Zweite Mehrfachauswahl:** Bestehende Einträge bleiben unverändert und in ihrer Reihenfolge; ein Duplikat wird erkannt; neue Videos werden in Auswahlreihenfolge angehängt und nicht überschrieben.
-- Verschieben (0 → 2) inkl. Normalisierung von `sortOrder`.
+- Duplikate in derselben Playlist werden ignoriert, auch innerhalb einer Auswahl.
+- **Zweite Mehrfachauswahl:** Bestehende Einträge bleiben unverändert und in ihrer Reihenfolge; Duplikate werden erkannt; neue Videos werden in Auswahlreihenfolge angehängt.
+- **Mehrere Playlists:** dasselbe Video darf in verschiedenen Playlists liegen, aber nicht doppelt in einer.
+- Verschieben (0 → 2) inkl. Normalisierung von `sortOrder`; playlist-scoped.
+- **Verschieben zwischen Playlists** hängt an und lehnt Duplikate bzw. die eigene Playlist ab.
 - Ungültige Verschiebeindizes verändern nichts.
-- Entfernen und Leeren betreffen nur die Playlist.
+- Entfernen und Leeren betreffen nur die gewählte Playlist.
+- Playlist erstellen/umbenennen/löschen; die letzte Playlist kann nicht gelöscht werden; leere Namen werden abgelehnt; Löschen entfernt keine anderen Playlist-Inhalte.
+- **Wiederholungsanzahl pro Video:** Standard 1, setzen von 0/2–10, Begrenzung auf 0–10, bleibt beim Verschieben erhalten und ist pro Video getrennt.
+- **Wiedergabeposition pro Video:** wird gespeichert, negative Werte werden auf 0 begrenzt.
 - Fehlerflags setzen/löschen.
-- Unique-Index auf Datenbankebene lehnt Duplikate ab.
+- Unique-Index auf Datenbankebene lehnt Duplikate pro Playlist ab, erlaubt sie aber über Playlists hinweg.
 
-### 3.7 PlaybackStateStoreTest (5 Tests, Robolectric)
+### 3.7 PlaybackStateStoreTest (9 Tests, Robolectric)
 
 - Leerer Speicher liefert sichere Standardwerte; der Standard-Repeat ist ausdrücklich `Player.REPEAT_MODE_ALL` (2).
-- Speichern/Laden über eine neue Instanz (Persistenz).
-- Ungültige gespeicherte Werte werden begrenzt (negative IDs/Positionen, Repeat außerhalb 0–2, Volume > 1).
+- Speichern/Laden über eine neue Instanz (Persistenz inkl. Geschwindigkeit und Shuffle).
+- **Getrennte Zustände pro Playlist:** Position, Lautstärke, Geschwindigkeit und Shuffle überschreiben sich nicht gegenseitig.
+- **Aktive Playlist-ID** wird gespeichert, überlebt eine neue Instanz und ignoriert ungültige IDs.
+- Laden ohne explizite ID verwendet die gespeicherte aktive Playlist.
+- Ungültige gespeicherte Werte werden begrenzt (negative IDs/Positionen, Repeat außerhalb 0–2, Volume > 1, Geschwindigkeit außerhalb 0,5–2).
 - **Migration:** Ein aus 1.0.0 stammender, nicht selbst gewählter Wert „Aus“ wird auf „Alle“ angehoben.
-- **Migration:** Ein ausdrücklich vom Nutzer gewählter Wert „Aus“ bleibt erhalten.
+- **Migration:** Ein ausdrücklich vom Nutzer gewählter Wert „Aus“ bleibt erhalten, auch playlist-spezifisch.
 
 **Dabei gefundener und behobener Fehler (1.0.1):** In 1.0.0 war `DEFAULT_REPEAT_MODE` fälschlich `0` (OFF) statt `2` (ALL), und `setRepeatMode` hatte einen vertauschten `coerceIn`-Bereich. Beides ist korrigiert und durch Regressionstests abgesichert.
+
+### 3.8 LibraryVideoTest (5 Tests, reine Logik)
+
+- Sortierung nach Name (case-insensitiv), Datum, Größe und Dauer, jeweils auf-/absteigend.
+- Suche ist case-insensitiv und trimmt Leerzeichen.
+- Favoritenfilter, kombiniert mit der Suche.
+- Filter/Sortierung verändern die Eingabeliste nicht.
+
+### 3.9 MigrationTest (2 Tests, echte v1-SQLite → Room v2)
+
+- Erzeugt eine echte 1.0.x-Datenbank (Tabelle `videos`, alter globaler Unique-Index, `room_master_table`, `user_version = 1`) mit zwei Einträgen und öffnet sie über `MIGRATION_1_2`.
+- Prüft: eine Playlist „Meine Playlist“ mit ID 1; alle IDs, Reihenfolgen, Titel, Dauern, Zeitstempel und Fehlertexte bleiben erhalten; neue Spalten erhalten sichere Standardwerte (`playCount = 1`, `positionMs = 0`, `sizeBytes = 0`, `missing = 0`).
+- Prüft: migrierte Zeilen sind schreibbar; derselbe URI ist in einer zweiten Playlist erlaubt, in derselben Playlist weiterhin gesperrt.
 
 ---
 
@@ -144,13 +166,13 @@ Prüft die reine Wiedergabelogik:
 |---|---|
 | `assembleDebug` | erfolgreich |
 | `assembleRelease` (R8, Shrinking) | erfolgreich |
-| Unit-Tests im Release-Kontext (`testDebugUnitTest`) | 45/45 |
+| Unit-Tests im Release-Kontext (`testDebugUnitTest`) | 69/69 |
 | APK-Signatur v1/v2/v3 | verifiziert |
-| `aapt2 dump badging` | Paket, Version, min/target/compileSdk und Berechtigungen korrekt |
-| Room-Schemaexport | `app/schemas/com.baschar.videoplayer.data.AppDatabase/1.json` vorhanden |
+| `aapt dump badging` | Paket, Version `1.1.0`/`4`, min/target/compileSdk und Berechtigungen korrekt |
+| Room-Schemaexport | `app/schemas/com.baschar.videoplayer.data.AppDatabase/1.json` und `2.json` vorhanden |
 | Keine Secrets im Projektverzeichnis | `local.properties`, `*.jks`, `CREDENTIALS.txt` sind gitignoriert |
 
-**Berechtigungen in der APK** (laut `aapt2`): `INTERNET`, `ACCESS_NETWORK_STATE`, `WAKE_LOCK`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `POST_NOTIFICATIONS`, `REQUEST_INSTALL_PACKAGES`, `RECEIVE_BOOT_COMPLETED` (durch WorkManager), plus die interne `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. **Keine** Speicher-/Medienberechtigungen.
+**Berechtigungen in der APK** (laut `aapt`): `INTERNET`, `ACCESS_NETWORK_STATE`, `WAKE_LOCK`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `POST_NOTIFICATIONS`, `REQUEST_INSTALL_PACKAGES`, `READ_MEDIA_VIDEO` (Android 13+), `READ_EXTERNAL_STORAGE` (nur bis API 32) sowie `RECEIVE_BOOT_COMPLETED` (durch WorkManager) und die interne `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. Die Medienberechtigungen sind **nur lesend** und werden erst beim Öffnen der In-App-Galerie angefragt.
 
 ---
 
@@ -169,6 +191,14 @@ Die folgenden Punkte sind **nicht getestet** und werden hier ausdrücklich als o
 - [ ] Verhalten bei beschädigter/nicht mehr lesbarer Datei.
 - [ ] Verhalten bei Codecs, die das Gerät nicht unterstützt.
 - [ ] Thumbnail-Erzeugung bei verschiedenen Formaten/Anbietern.
+- [ ] **In-App-Galerie:** Medienberechtigung erteilen/verweigern, große Vorschaubilder, Vorschau-Wiedergabe vor der Auswahl, Mehrfachauswahl und Ein-Klick-Übernahme.
+- [ ] **Wiederholungsanzahl pro Video:** 1×, 2×, 5×, 10×, eigene Zahl und unendlich auf einem Gerät; Verhalten am letzten Video und bei automatischen Übergängen; manuelles Überspringen zählt nicht.
+- [ ] **Playlists:** erstellen, umbenennen, wechseln, löschen; letzte Playlist geschützt; Videos zwischen Playlists verschieben; Neustart stellt die aktive Playlist wieder her.
+- [ ] **Vollbild/PiP:** Vollbild öffnen/schließen, PiP starten, Rückkehr zur App.
+- [ ] **Gesten:** Doppeltipp links/rechts, vertikales Wischen für Helligkeit/Lautstärke.
+- [ ] **Geschwindigkeit/Shuffle/Untertitel:** 0,5×–2×, eingebettete und externe Untertitel.
+- [ ] **Bibliothek:** Suche, alle Sortierungen, Favoriten, zuletzt gespielt, Prüfung fehlender Dateien.
+- [ ] **Design:** Hell/Dunkel/System inkl. Neustart-Persistenz und Hoch-/Querformat.
 
 ### 5.2 Hintergrund und System
 
@@ -201,7 +231,7 @@ Die folgenden Punkte sind **nicht getestet** und werden hier ausdrücklich als o
 - [ ] Android 5.0/5.1 (API 21/22).
 - [ ] Android 6–8 (API 23–27).
 - [ ] Android 9–12 (API 28–32).
-- [ ] Android 13–15 (API 33–35), insbesondere Benachrichtigungsberechtigung.
+- [ ] Android 13–15 (API 33–35), insbesondere Benachrichtigungs- und Medienberechtigung.
 - [ ] Android 16 (API 36) Laufzeitverhalten.
 - [ ] Verschiedene Hersteller (Samsung, Xiaomi, Pixel, Huawei …) und deren Energiesparmaßnahmen.
 - [ ] Tablets, Foldables, Hoch-/Querformat.
@@ -210,7 +240,7 @@ Die folgenden Punkte sind **nicht getestet** und werden hier ausdrücklich als o
 ### 5.5 Installation
 
 - [ ] Installation der Release-APK auf einem Gerät.
-- [ ] Update von 1.0.1 auf 1.0.2 mit gleichem Schlüssel; neue Galerie-Mehrfachauswahl prüfen.
+- [ ] **Update von 1.0.2 auf 1.1.0** mit gleichem Schlüssel: bestehende Playlist bleibt erhalten, erscheint als „Meine Playlist“, neue Felder funktionieren.
 - [ ] Erwartetes Scheitern eines Updates mit anderem Schlüssel (Debug → Release).
 - [ ] Deinstallation und Datenverlustverhalten.
 
@@ -227,15 +257,24 @@ Die folgenden Punkte sind **nicht getestet** und werden hier ausdrücklich als o
 
 ### Wiedergabe
 
-- [ ] App starten, Videos über den System-Picker hinzufügen.
-- [ ] Galerie-Button: Mehrfachauswahl ist sofort möglich, mehrere Videos markieren und mit einem Klick hinzufügen.
-- [ ] Prüfen: Titel, Dauer, Vorschaubild, Nummerierung.
+- [ ] App starten, Videos über Galerie, Photo Picker oder Dateien hinzufügen.
+- [ ] Galerie: Medienberechtigung erteilen, große Vorschaubilder und Vorschau-Wiedergabe prüfen, mehrere Videos markieren und mit einem Klick hinzufügen.
+- [ ] Galerie: Medienberechtigung verweigern ⇒ Photo Picker und Dateiauswahl funktionieren weiterhin.
+- [ ] Prüfen: Titel, Dauer, Dateigröße, Vorschaubild, Nummerierung.
+- [ ] Playlist erstellen, umbenennen, wechseln; Video in eine andere Playlist verschieben; App neu starten ⇒ aktive Playlist und deren Position wiederhergestellt.
+- [ ] Letzte Playlist zu löschen versuchen ⇒ wird verständlich verweigert.
 - [ ] Abspielen, pausieren, fortsetzen.
 - [ ] Vor/Zurück innerhalb der Playlist.
 - [ ] Ans Ende springen und automatischen Übergang beobachten.
+- [ ] **Wiederholungsanzahl:** einem Video 2×, einem anderen unendlich zuweisen; prüfen, dass nur dieses Video entsprechend oft startet und die Playlist danach weiterläuft.
+- [ ] **Eigene Zahl** (z. B. 7) eingeben und prüfen, dass sie gespeichert und angewendet wird.
 - [ ] Repeat ALL: nach letztem Video beginnt das erste.
 - [ ] Repeat ONE: dasselbe Video startet erneut, ohne Doppelstart.
 - [ ] Repeat OFF: Wiedergabe stoppt am Ende.
+- [ ] Vollbild öffnen/schließen; Doppeltipp-Seek; Helligkeit/Lautstärke wischen.
+- [ ] PiP starten und zur App zurückkehren.
+- [ ] Geschwindigkeit 0,5×/1,5×/2×; Shuffle; eingebetteten und externen Untertitel wählen.
+- [ ] Suche und alle Sortierungen; Favorit setzen; „zuletzt gespielt“ prüfen.
 - [ ] Datei während der Wiedergabe unlesbar machen (z. B. löschen) ⇒ Fehlerhinweis und Skip.
 - [ ] App schließen und neu öffnen ⇒ letztes Video/Position wiederhergestellt.
 
@@ -271,6 +310,8 @@ Die folgenden Punkte sind **nicht getestet** und werden hier ausdrücklich als o
 ## 7. Bekannte Testlücken und Risiken
 
 - **Keine Hardware-Validierung** der Media3-Session-Integration. Die APIs sind implementiert, aber Lock-Screen/Bluetooth/Anruf-Verhalten kann herstellerabhängig sein.
+- **Neue Oberflächenfunktionen** (Galerie-Vorschau, PiP, Gesten, Untertitel, Wiederholungsanzahl) sind nicht auf Hardware durchlaufen; insbesondere die Interaktion zwischen Galerie-Vorschau und Hintergrunddienst ist nur logisch geprüft.
+- **Wiederholungsanzahl pro Video** nutzt abgeschlossene automatische Übergänge; das Verhalten bei sehr kurzen Videos, Codec-Fehlern oder herstellerspezifischem Auto-Advance ist nicht auf Hardware verifiziert.
 - **Update-Installation** ist der riskanteste ungetestete Pfad: FileProvider, Installer-Intent und Signaturvergleich sind implementiert, aber nicht auf einem Gerät durchlaufen.
 - **Android 5/6** sind wegen Media3 1.4.1 nominell unterstützt, aber nicht auf alten Geräten geprüft.
 - **Akku-Optimierung** mancher Hersteller kann Hintergrunddienste beenden; das ist ein Android-/Herstellerproblem, keine zugesicherte Eigenschaft der App.
@@ -312,12 +353,14 @@ HTML-Testbericht: `app/build/reports/tests/testDebugUnitTest/index.html`.
 | Kategorie | Status |
 |---|---|
 | Reine Logik (Version, Update-Policy, Playback-Regeln, Formatierung) | ✅ automatisiert |
-| Room-Playlist und Persistenz | ✅ automatisiert (Robolectric) |
+| Room-Playlists, Migration 1→2, pro Playlist getrennte Zustände | ✅ automatisiert (Robolectric) |
+| Bibliotheksfilter und -sortierung | ✅ automatisiert |
 | Build Debug/Release, R8, Signatur | ✅ ausgeführt |
 | Instrumentierte UI-Tests | ⛔ nicht ausgeführt (kein Gerät) |
 | Wiedergabe auf Hardware | ⛔ nicht ausgeführt |
+| Galerie, PiP, Gesten, Untertitel, Wiederholungsanzahl/PiP auf Hardware | ⛔ nicht ausgeführt |
 | Hintergrund/Lock-Screen/Bluetooth/Anruf | ⛔ nicht ausgeführt |
 | Update-Download/-Installation | ⛔ nicht ausgeführt |
 | Mehrere Android-Versionen/Hersteller | ⛔ nicht ausgeführt |
 
-**Ehrliche Gesamtaussage:** Die Kernlogik und die Datenhaltung sind automatisiert getestet, und die App baut als signierte Release-APK. Die hardwarenahen Funktionen (Wiedergabe im Hintergrund, Benachrichtigung, Lock-Screen, Bluetooth, Update-Installation) sind implementiert, aber **nicht auf einem echten Gerät verifiziert**.
+**Ehrliche Gesamtaussage:** Die Kernlogik, die Datenhaltung, die Migration von 1.0.x und die neue Wiederholungsanzahl-Logik sind automatisiert getestet, und die App baut als signierte Release-APK. Die hardwarenahen Funktionen (Wiedergabe im Hintergrund, Benachrichtigung, Lock-Screen, Bluetooth, Galerie-Vorschau, PiP, Gesten, Untertitel, Update-Installation) sind implementiert, aber **nicht auf einem echten Gerät verifiziert**.

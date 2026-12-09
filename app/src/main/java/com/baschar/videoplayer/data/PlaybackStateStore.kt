@@ -6,6 +6,9 @@ import androidx.core.content.edit
 /**
  * Small, fast, durable store for the last playback session. Room is the source of truth for the
  * playlist itself; this store keeps the ephemeral player state so a cold start can resume.
+ *
+ * State is stored per playlist. Playlist 1 keeps the original unsuffixed keys so playlists and
+ * settings from versions 1.0.x continue to resume without migration loss.
  */
 class PlaybackStateStore(context: Context) {
 
@@ -14,25 +17,43 @@ class PlaybackStateStore(context: Context) {
         Context.MODE_PRIVATE,
     )
 
-    fun load(): Snapshot = Snapshot(
-        lastMediaId = preferences.getLong(KEY_LAST_MEDIA_ID, NO_MEDIA_ID)
-            .takeIf { it > 0L },
-        lastIndex = preferences.getInt(KEY_LAST_INDEX, 0).coerceAtLeast(0),
-        positionMs = preferences.getLong(KEY_POSITION_MS, 0L).coerceAtLeast(0L),
-        repeatMode = resolveRepeatMode(),
-        volume = preferences.getFloat(KEY_VOLUME, DEFAULT_VOLUME).coerceIn(0f, 1f),
-        playWhenReady = preferences.getBoolean(KEY_PLAY_WHEN_READY, false),
-    )
+    /** The playlist that was active when the app was last closed. */
+    fun activePlaylistId(): Long =
+        preferences.getLong(KEY_ACTIVE_PLAYLIST_ID, LEGACY_PLAYLIST_ID)
+            .takeIf { it > 0L }
+            ?: LEGACY_PLAYLIST_ID
+
+    fun saveActivePlaylistId(playlistId: Long) {
+        if (playlistId <= 0L) return
+        preferences.edit { putLong(KEY_ACTIVE_PLAYLIST_ID, playlistId) }
+    }
+
+    fun load(playlistId: Long = activePlaylistId()): Snapshot {
+        val prefix = keyPrefix(playlistId)
+        return Snapshot(
+            lastMediaId = preferences.getLong("${prefix}last_media_id", NO_MEDIA_ID)
+                .takeIf { it > 0L },
+            lastIndex = preferences.getInt("${prefix}last_index", 0).coerceAtLeast(0),
+            positionMs = preferences.getLong("${prefix}position_ms", 0L).coerceAtLeast(0L),
+            repeatMode = resolveRepeatMode(prefix),
+            volume = preferences.getFloat("${prefix}volume", DEFAULT_VOLUME).coerceIn(0f, 1f),
+            playWhenReady = preferences.getBoolean("${prefix}play_when_ready", false),
+            speed = preferences.getFloat("${prefix}speed", DEFAULT_SPEED)
+                .coerceIn(MIN_SPEED, MAX_SPEED),
+            shuffle = preferences.getBoolean("${prefix}shuffle", false),
+        )
+    }
 
     /**
      * Version 1.0.0 shipped with an accidental default of OFF and persisted that value. Because a
      * stored OFF could either be that bug or a deliberate user choice, we only treat OFF as the
      * old default until the user actively changes the repeat mode (see [markRepeatModeChosen]).
-     * Any other valid stored value is always honoured.
+     * Any other valid stored value is always honoured. The same rule applies to playlist 1 only;
+     * other playlists did not exist before this version.
      */
-    private fun resolveRepeatMode(): Int {
-        val stored = preferences.getInt(KEY_REPEAT_MODE, DEFAULT_REPEAT_MODE)
-        val chosenByUser = preferences.getBoolean(KEY_REPEAT_MODE_CHOSEN, false)
+    private fun resolveRepeatMode(prefix: String): Int {
+        val stored = preferences.getInt("${prefix}repeat_mode", DEFAULT_REPEAT_MODE)
+        val chosenByUser = preferences.getBoolean("${prefix}repeat_mode_chosen", false)
         return when {
             stored !in 0..2 -> DEFAULT_REPEAT_MODE
             !chosenByUser && stored == REPEAT_MODE_OFF -> DEFAULT_REPEAT_MODE
@@ -41,23 +62,37 @@ class PlaybackStateStore(context: Context) {
     }
 
     /** Records that the current repeat mode is an explicit user choice, not a legacy default. */
-    fun markRepeatModeChosen() {
-        preferences.edit { putBoolean(KEY_REPEAT_MODE_CHOSEN, true) }
+    fun markRepeatModeChosen(playlistId: Long = activePlaylistId()) {
+        preferences.edit { putBoolean("${keyPrefix(playlistId)}repeat_mode_chosen", true) }
     }
 
-    fun save(snapshot: Snapshot, commit: Boolean = false) {
+    fun save(
+        snapshot: Snapshot,
+        commit: Boolean = false,
+        playlistId: Long = activePlaylistId(),
+    ) {
+        val prefix = keyPrefix(playlistId)
         preferences.edit(commit = commit) {
-            putLong(KEY_LAST_MEDIA_ID, snapshot.lastMediaId ?: NO_MEDIA_ID)
-            putInt(KEY_LAST_INDEX, snapshot.lastIndex.coerceAtLeast(0))
-            putLong(KEY_POSITION_MS, snapshot.positionMs.coerceAtLeast(0L))
+            putLong("${prefix}last_media_id", snapshot.lastMediaId ?: NO_MEDIA_ID)
+            putInt("${prefix}last_index", snapshot.lastIndex.coerceAtLeast(0))
+            putLong("${prefix}position_ms", snapshot.positionMs.coerceAtLeast(0L))
             putInt(
-                KEY_REPEAT_MODE,
+                "${prefix}repeat_mode",
                 snapshot.repeatMode.takeIf { it in 0..2 } ?: DEFAULT_REPEAT_MODE,
             )
-            putFloat(KEY_VOLUME, snapshot.volume.coerceIn(0f, 1f))
-            putBoolean(KEY_PLAY_WHEN_READY, snapshot.playWhenReady)
+            putFloat("${prefix}volume", snapshot.volume.coerceIn(0f, 1f))
+            putBoolean("${prefix}play_when_ready", snapshot.playWhenReady)
+            putFloat("${prefix}speed", snapshot.speed.coerceIn(MIN_SPEED, MAX_SPEED))
+            putBoolean("${prefix}shuffle", snapshot.shuffle)
         }
     }
+
+    /**
+     * Playlist 1 uses the historical key names; every other playlist gets its own suffix. This
+     * keeps settings written by 1.0.x readable and avoids a second migration store.
+     */
+    private fun keyPrefix(playlistId: Long): String =
+        if (playlistId == LEGACY_PLAYLIST_ID) "" else "playlist_$playlistId."
 
     data class Snapshot(
         val lastMediaId: Long?,
@@ -66,6 +101,8 @@ class PlaybackStateStore(context: Context) {
         val repeatMode: Int,
         val volume: Float,
         val playWhenReady: Boolean,
+        val speed: Float = DEFAULT_SPEED,
+        val shuffle: Boolean = false,
     ) {
         companion object {
             fun empty(): Snapshot = Snapshot(
@@ -75,20 +112,15 @@ class PlaybackStateStore(context: Context) {
                 repeatMode = DEFAULT_REPEAT_MODE,
                 volume = DEFAULT_VOLUME,
                 playWhenReady = false,
+                speed = DEFAULT_SPEED,
+                shuffle = false,
             )
         }
     }
 
     companion object {
         private const val PREFERENCES_NAME = "playback_state"
-        private const val KEY_LAST_MEDIA_ID = "last_media_id"
-        private const val KEY_LAST_INDEX = "last_index"
-        private const val KEY_POSITION_MS = "position_ms"
-        private const val KEY_REPEAT_MODE = "repeat_mode"
-        private const val KEY_REPEAT_MODE_CHOSEN = "repeat_mode_chosen"
-        private const val KEY_VOLUME = "volume"
-        private const val KEY_PLAY_WHEN_READY = "play_when_ready"
-
+        private const val KEY_ACTIVE_PLAYLIST_ID = "active_playlist_id"
         private const val NO_MEDIA_ID = -1L
 
         /** Matches Player.REPEAT_MODE_OFF. */
@@ -97,5 +129,11 @@ class PlaybackStateStore(context: Context) {
         /** Matches Player.REPEAT_MODE_ALL. Stored as an Int to keep the data layer framework-free. */
         const val DEFAULT_REPEAT_MODE = 2
         const val DEFAULT_VOLUME = 1f
+        const val DEFAULT_SPEED = 1f
+        const val MIN_SPEED = 0.5f
+        const val MAX_SPEED = 2f
+
+        /** Playlist id that existed implicitly before version 1.1.0. */
+        const val LEGACY_PLAYLIST_ID = 1L
     }
 }

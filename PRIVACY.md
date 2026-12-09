@@ -1,8 +1,8 @@
 # Datenschutzerklärung / Privacy Policy
 
-**VideoPlayerApp** · Paketkennung `com.baschar.videoplayer` · Version 1.0.2
+**VideoPlayerApp** · Paketkennung `com.baschar.videoplayer` · Version 1.1.0
 Verantwortlich: **Baschar2010** · Kontakt: [GitHub Issues](https://github.com/Baschar2010/VideoPlayerApp/issues)
-Stand: **6. Dezember 2026**
+Stand: **9. Dezember 2026**
 
 Diese Erklärung beschreibt, welche Daten die App verarbeitet. Sie ist bewusst technisch und ehrlich gehalten. Sie ist **keine Rechtsberatung**.
 
@@ -39,16 +39,19 @@ Die App speichert im **privaten App-Speicher** (für andere Apps nicht zugängli
 | Datum | Zweck | Rechtsgrundlage |
 |---|---|---|
 | `content://`-URI der ausgewählten Videos | Zugriff auf die vom Nutzer freigegebene Datei | Art. 6 Abs. 1 lit. b DSGVO (Nutzung der App) |
-| Anzeigename und Dauer der Videos | Anzeige in der Playlist | Art. 6 Abs. 1 lit. b DSGVO |
-| Playlist-Reihenfolge, Hinzufügezeitpunkt | Playlist dauerhaft erhalten | Art. 6 Abs. 1 lit. b DSGVO |
-| Letztes Video, Wiedergabeposition | Fortsetzen der Wiedergabe | Art. 6 Abs. 1 lit. b DSGVO |
-| Lautstärke, Wiederholungsmodus | Einstellungen erhalten | Art. 6 Abs. 1 lit. b DSGVO |
+| Anzeigename, Dauer und Dateigröße der Videos | Anzeige in Galerie und Playlist | Art. 6 Abs. 1 lit. b DSGVO |
+| Playlist-Namen, Playlist-Reihenfolge, Hinzufügezeitpunkt | mehrere Playlists dauerhaft erhalten | Art. 6 Abs. 1 lit. b DSGVO |
+| Letztes Video, Wiedergabeposition pro Video | Fortsetzen der Wiedergabe | Art. 6 Abs. 1 lit. b DSGVO |
+| Wiederholungsanzahl pro Video | gewünschte Abspielhäufigkeit | Art. 6 Abs. 1 lit. b DSGVO |
+| Lautstärke, Wiederholungsmodus, Geschwindigkeit, Shuffle | Einstellungen erhalten | Art. 6 Abs. 1 lit. b DSGVO |
+| Favoriten und zuletzt gespielte Videos | Bibliotheksfunktionen | Art. 6 Abs. 1 lit. b DSGVO |
+| Gewähltes Design (Hell/Dunkel/System) | Darstellung erhalten | Art. 6 Abs. 1 lit. b DSGVO |
 | Update-Status (gesehene Version, „Später“, letzter Prüfzeitpunkt) | keine wiederholten Update-Hinweise | Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse an sicheren Updates) |
 | Fehlerhinweise zu einzelnen Playlist-Einträgen | verständliche Fehleranzeige | Art. 6 Abs. 1 lit. b DSGVO |
 
 Die Datenbank liegt unter dem privaten App-Verzeichnis (`videoplayer.db`), die Einstellungen in privaten `SharedPreferences`. Andere Apps können ohne Root nicht darauf zugreifen. Android-Backup ist für diese App **deaktiviert** (`allowBackup="false"`), damit die Daten nicht in eine Cloud-Sicherung gelangen.
 
-**Deine Originalvideos werden nicht kopiert, verschoben, verändert oder gelöscht.** Die App erhält über das Storage Access Framework lediglich Lesezugriff auf die von dir ausgewählten Dokumente.
+**Deine Originalvideos werden nicht kopiert, verschoben, verändert oder gelöscht.** Für die In-App-Galerie liest die App die Mediendatenbank (`MediaStore.Video`) ausschließlich lesend, sofern du die Medienberechtigung erteilst. Für ausgewählte Dokumente erhält sie über das Storage Access Framework Lesezugriff.
 
 ### 3.2 Netzwerkdaten bei der Update-Prüfung
 
@@ -61,7 +64,7 @@ https://api.github.com/repos/Baschar2010/VideoPlayerApp/releases/latest
 Dabei werden an GitHub übertragen:
 
 - deine **IP-Adresse** (technisch notwendig für jede Internetverbindung),
-- der **User-Agent** der App (z. B. `VideoPlayerApp/1.0.2`),
+- der **User-Agent** der App (z. B. `VideoPlayerApp/1.1.0`),
 - Datum und Uhrzeit der Anfrage,
 - die von GitHub zurückgegebene Release-Information.
 
@@ -89,17 +92,18 @@ Die Installation erfolgt ausschließlich über den **Android-Paketinstaller** na
 | `FOREGROUND_SERVICE` | Medienwiedergabe als Vordergrunddienst | während der Wiedergabe |
 | `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Android 14+ verlangt den spezifischen Diensttyp | während der Wiedergabe |
 | `POST_NOTIFICATIONS` | Mediensteuerung in der Benachrichtigung (Android 13+) | optional, vom Nutzer erteilbar |
+| `READ_MEDIA_VIDEO` (Android 13+) bzw. `READ_EXTERNAL_STORAGE` (Android ≤12, nur bis API 32) | **nur lesender** Zugriff auf die Videogalerie für die In-App-Bibliothek und Vorschaubilder | optional; wird erst beim Öffnen der Galerie angefragt |
 | `REQUEST_INSTALL_PACKAGES` | Android-Paketinstaller für ein vom Nutzer bestätigtes Update öffnen | nur beim Update |
 | `RECEIVE_BOOT_COMPLETED` | von WorkManager für die tägliche Update-Prüfung verwendet | nach Neustart, nur Update-Planung |
 
 **Nicht** angefordert werden:
 
-- `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE`
-- `READ_MEDIA_VIDEO`, `READ_MEDIA_IMAGES`, `READ_MEDIA_AUDIO`
+- `WRITE_EXTERNAL_STORAGE` oder `MANAGE_EXTERNAL_STORAGE`
+- `READ_MEDIA_IMAGES`, `READ_MEDIA_AUDIO`, `READ_MEDIA_VISUAL_USER_SELECTED`
 - Standort, Kamera, Mikrofon, Kontakte, Telefon, SMS
 - `QUERY_ALL_PACKAGES`
 
-Der Dateiauswahldialog wird vom Android-System (DocumentsUI) bereitgestellt. Die App erhält nur Zugriff auf die dort ausgewählten Dateien und speichert eine persistierbare Leseberechtigung für genau diese URIs.
+Der Dateiauswahldialog wird vom Android-System (DocumentsUI) bereitgestellt. Die App erhält nur Zugriff auf die dort ausgewählten Dateien und speichert eine persistierbare Leseberechtigung für genau diese URIs. Wird die Medienberechtigung verweigert, bleiben der Android Photo Picker und der Dateiauswahldialog ohne diese Berechtigung nutzbar.
 
 ---
 

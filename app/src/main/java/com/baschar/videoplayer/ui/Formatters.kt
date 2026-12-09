@@ -43,3 +43,18 @@ fun repeatModeLabel(mode: Int): String = when (mode) {
     Player.REPEAT_MODE_ONE -> "Eins"
     else -> "Aus"
 }
+
+fun formatBytes(bytes: Long): String {
+    if (bytes <= 0L) return "–"
+    val kb = bytes / 1024.0
+    val mb = kb / 1024.0
+    val gb = mb / 1024.0
+    return when {
+        gb >= 1.0 -> String.format(Locale.GERMANY, "%.1f GB", gb)
+        mb >= 1.0 -> String.format(Locale.GERMANY, "%.1f MB", mb)
+        else -> String.format(Locale.GERMANY, "%.0f KB", kb)
+    }
+}
+
+fun formatAddedDate(seconds: Long): String =
+    if (seconds <= 0L) "unbekannt" else formatDate(seconds * 1_000L)

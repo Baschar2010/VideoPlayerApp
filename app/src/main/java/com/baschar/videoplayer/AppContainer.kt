@@ -2,6 +2,8 @@ package com.baschar.videoplayer
 
 import android.content.Context
 import com.baschar.videoplayer.data.AppDatabase
+import com.baschar.videoplayer.data.LibraryPrefs
+import com.baschar.videoplayer.data.MediaStoreVideoSource
 import com.baschar.videoplayer.data.PlaybackStateStore
 import com.baschar.videoplayer.data.PlaylistRepository
 import com.baschar.videoplayer.update.GitHubReleaseClient
@@ -18,9 +20,12 @@ class AppContainer(context: Context) {
     val playlistRepository: PlaylistRepository = PlaylistRepository(
         context = applicationContext,
         database = database,
-        dao = database.videoDao(),
+        playlistDao = database.playlistDao(),
+        videoDao = database.videoDao(),
     )
     val playbackStateStore: PlaybackStateStore = PlaybackStateStore(applicationContext)
+    val libraryPrefs: LibraryPrefs = LibraryPrefs(applicationContext)
+    val mediaStoreVideoSource: MediaStoreVideoSource = MediaStoreVideoSource(applicationContext)
     val updateStore: UpdateStore = UpdateStore(applicationContext)
     val updateRepository: UpdateRepository = UpdateRepository(
         client = GitHubReleaseClient(),

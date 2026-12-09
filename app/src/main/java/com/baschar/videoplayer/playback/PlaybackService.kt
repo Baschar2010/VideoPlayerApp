@@ -3,6 +3,7 @@ package com.baschar.videoplayer.playback
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
+import android.os.SystemClock
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -37,6 +38,9 @@ import kotlinx.coroutines.withContext
  * The service owns the only ExoPlayer instance. The Activity never creates a second player; it
  * connects a MediaController. This is what makes playback survive Activity recreation, app
  * switches, screen-off and (while the process lives) task removal.
+ *
+ * Playback state (including position, speed, volume, repeat and shuffle) is stored per playlist,
+ * and the current video's position is stored per video row so it can be resumed later.
  */
 class PlaybackService : MediaSessionService() {
 
@@ -49,6 +53,14 @@ class PlaybackService : MediaSessionService() {
     private var persistJob: Job? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val failedMediaIds = mutableSetOf<String>()
+
+    private var trackedMediaId: Long? = null
+    private var trackedPositionMs: Long = 0L
+    private var lastPositionWriteAt = 0L
+    private var lastActiveMediaId: String? = null
+
+    /** Completed plays per media id in this service session, used for per-video repeat counts. */
+    private val completedPlaysByMediaId = mutableMapOf<String, Int>()
 
     override fun onCreate() {
         super.onCreate()
@@ -66,7 +78,14 @@ class PlaybackService : MediaSessionService() {
                 .build(),
         )
 
-        val snapshot = stateStore.load()
+        val resolvedPlaylistId = runBlocking {
+            runCatching {
+                playlistRepository.ensureActivePlaylist(stateStore.activePlaylistId())
+            }.getOrDefault(stateStore.activePlaylistId())
+        }
+        stateStore.saveActivePlaylistId(resolvedPlaylistId)
+        val snapshot = stateStore.load(resolvedPlaylistId)
+
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
@@ -82,10 +101,12 @@ class PlaybackService : MediaSessionService() {
             .apply {
                 repeatMode = snapshot.repeatMode
                 volume = snapshot.volume
+                setPlaybackSpeed(snapshot.speed)
+                shuffleModeEnabled = snapshot.shuffle
                 addListener(playerListener)
             }
 
-        restorePlaylist(snapshot)
+        restorePlaylist(resolvedPlaylistId, snapshot)
 
         val sessionActivity = buildSessionActivity()
         mediaSession = MediaSession.Builder(this, player)
@@ -100,12 +121,15 @@ class PlaybackService : MediaSessionService() {
         mediaSession
 
     /**
-     * Restores the last playlist before a controller can connect. This closes the window in which
-     * the UI could mutate a playlist that the service has not loaded yet.
+     * Restores the last active playlist before a controller can connect. This closes the window in
+     * which the UI could mutate a playlist that the service has not loaded yet.
      */
-    private fun restorePlaylist(snapshot: PlaybackStateStore.Snapshot) {
+    private fun restorePlaylist(
+        playlistId: Long,
+        snapshot: PlaybackStateStore.Snapshot,
+    ) {
         val videos = runBlocking {
-            runCatching { playlistRepository.snapshot() }.getOrDefault(emptyList())
+            runCatching { playlistRepository.snapshot(playlistId) }.getOrDefault(emptyList())
         }
         if (videos.isEmpty()) return
 
@@ -118,15 +142,33 @@ class PlaybackService : MediaSessionService() {
         player.setMediaItems(mediaItems, restoredIndex, snapshot.positionMs)
         player.prepare()
         player.playWhenReady = snapshot.playWhenReady
+        trackedMediaId = videos.getOrNull(restoredIndex)?.id
+        trackedPositionMs = snapshot.positionMs
+        lastActiveMediaId = mediaItems.getOrNull(restoredIndex)?.mediaId
+        completedPlaysByMediaId.clear()
     }
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            persistState()
+            persistState(forceVideoPosition = true)
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            persistState()
+            val previousId = lastActiveMediaId
+            val currentId = mediaItem?.mediaId
+            lastActiveMediaId = currentId
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
+                completedPlaysByMediaId.clear()
+            }
+            persistState(forceVideoPosition = true)
+            // Only automatic completion counts. A manual seek/jump (SEEK) must not consume a
+            // configured repeat; the user is intentionally choosing another position or video.
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO &&
+                previousId != null &&
+                previousId != currentId
+            ) {
+                repeatPreviousIfConfigured(previousId)
+            }
         }
 
         override fun onPositionDiscontinuity(
@@ -145,6 +187,14 @@ class PlaybackService : MediaSessionService() {
             persistState()
         }
 
+        override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+            persistState()
+        }
+
+        override fun onPlaybackParametersChanged(playbackParameters: androidx.media3.common.PlaybackParameters) {
+            persistState()
+        }
+
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (playbackState == Player.STATE_READY) {
                 val mediaId = player.currentMediaItem?.mediaId?.toLongOrNull()
@@ -154,7 +204,10 @@ class PlaybackService : MediaSessionService() {
                 }
             }
             if (playbackState == Player.STATE_ENDED) {
-                persistState()
+                persistState(forceVideoPosition = true)
+                // A finite/infinite per-video repeat also has to work for the last item, where
+                // the playlist does not auto-advance and therefore emits no transition.
+                player.currentMediaItem?.mediaId?.let { repeatPreviousIfConfigured(it) }
             }
         }
 
@@ -167,7 +220,7 @@ class PlaybackService : MediaSessionService() {
                 failedMediaIds += failedId.toString()
                 serviceScope.launch { playlistRepository.setError(failedId, message) }
             }
-            persistState()
+            persistState(forceVideoPosition = true)
 
             // A single damaged file must not stop an otherwise valid endless playlist. Skip only
             // items that have not already failed in this service session, preventing loops.
@@ -202,8 +255,13 @@ class PlaybackService : MediaSessionService() {
             val future = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
             serviceScope.launch {
                 try {
-                    val snapshot = stateStore.load()
-                    val videos = withContext(Dispatchers.IO) { playlistRepository.snapshot() }
+                    val playlistId = playlistRepository.ensureActivePlaylist(
+                        stateStore.activePlaylistId(),
+                    )
+                    val snapshot = stateStore.load(playlistId)
+                    val videos = withContext(Dispatchers.IO) {
+                        playlistRepository.snapshot(playlistId)
+                    }
                     val items = videos.map { it.toMediaItem() }
                     val index = items
                         .indexOfFirst { it.mediaId == snapshot.lastMediaId?.toString() }
@@ -234,8 +292,13 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    private fun persistState(commit: Boolean = false) {
+    private fun persistState(
+        commit: Boolean = false,
+        forceVideoPosition: Boolean = false,
+    ) {
         if (!::player.isInitialized) return
+        // The ViewModel updates this value before it replaces the queue when switching playlists.
+        val playlistId = stateStore.activePlaylistId()
         val currentItem = player.currentMediaItem
         val snapshot = PlaybackStateStore.Snapshot(
             lastMediaId = currentItem?.mediaId?.toLongOrNull()?.takeIf { it > 0L },
@@ -246,12 +309,74 @@ class PlaybackService : MediaSessionService() {
             playWhenReady = player.playWhenReady &&
                 player.playbackState != Player.STATE_ENDED &&
                 player.playbackState != Player.STATE_IDLE,
+            speed = player.playbackParameters.speed,
+            shuffle = player.shuffleModeEnabled,
         )
-        stateStore.save(snapshot, commit = commit)
+        stateStore.save(snapshot, commit = commit, playlistId = playlistId)
+        persistCurrentVideoPosition(force = forceVideoPosition)
+    }
+
+    /**
+     * Writes the position of the current video at most every [POSITION_WRITE_INTERVAL_MS] and on
+     * transitions/pauses. This is what enables per-video resume without a database write every
+     * two seconds.
+     */
+    private fun persistCurrentVideoPosition(force: Boolean) {
+        val mediaId = player.currentMediaItem?.mediaId?.toLongOrNull() ?: return
+        val positionMs = player.currentPosition.coerceAtLeast(0L)
+
+        val previousId = trackedMediaId
+        if (previousId != null && previousId != mediaId) {
+            val previousPosition = trackedPositionMs
+            serviceScope.launch { playlistRepository.setPosition(previousId, previousPosition) }
+        }
+
+        trackedMediaId = mediaId
+        trackedPositionMs = positionMs
+
+        val now = SystemClock.elapsedRealtime()
+        if (force || now - lastPositionWriteAt >= POSITION_WRITE_INTERVAL_MS) {
+            lastPositionWriteAt = now
+            serviceScope.launch { playlistRepository.setPosition(mediaId, positionMs) }
+        }
+    }
+
+    /**
+     * Per-video repeat. When a video finishes, look up its configured play count:
+     *   - 1 -> normal playlist advance (nothing to do)
+     *   - 2..10 -> seek back until it has played that many times
+     *   - 0 -> repeat forever
+     * Only the position/timeline changes; the media file and the playlist are untouched.
+     */
+    private fun repeatPreviousIfConfigured(mediaIdString: String) {
+        val mediaId = mediaIdString.toLongOrNull() ?: return
+        serviceScope.launch {
+            val configured = runCatching {
+                playlistRepository.getById(mediaId)?.playCount ?: 1
+            }.getOrDefault(1)
+            if (configured <= 1) {
+                completedPlaysByMediaId.remove(mediaIdString)
+                return@launch
+            }
+            val completed = (completedPlaysByMediaId[mediaIdString] ?: 0) + 1
+            completedPlaysByMediaId[mediaIdString] = completed
+            val shouldRepeat = PlaybackRules.shouldRepeatVideo(configured, completed)
+            if (!shouldRepeat) {
+                completedPlaysByMediaId.remove(mediaIdString)
+                return@launch
+            }
+            val index = (0 until player.mediaItemCount).firstOrNull { index ->
+                player.getMediaItemAt(index).mediaId == mediaIdString
+            } ?: return@launch
+            val resume = player.playWhenReady || player.playbackState == Player.STATE_ENDED
+            player.seekTo(index, 0L)
+            player.prepare()
+            player.playWhenReady = resume
+        }
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        persistState(commit = true)
+        persistState(commit = true, forceVideoPosition = true)
         // Keep the foreground service alive while audio/video is playing. If the user removed a
         // paused task, release resources; the state was persisted for the next launch.
         if (!player.isPlaying) {
@@ -261,7 +386,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
-        persistState(commit = true)
+        persistState(commit = true, forceVideoPosition = true)
         persistJob?.cancel()
         serviceScope.cancel()
         mediaSession?.release()
@@ -303,5 +428,6 @@ class PlaybackService : MediaSessionService() {
 
     companion object {
         private const val PERSIST_INTERVAL_MS = 2_000L
+        private const val POSITION_WRITE_INTERVAL_MS = 8_000L
     }
 }

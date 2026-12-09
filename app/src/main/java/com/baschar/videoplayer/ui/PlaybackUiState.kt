@@ -17,6 +17,8 @@ data class PlaybackUiState(
     val repeatMode: Int = Player.REPEAT_MODE_ALL,
     val volume: Float = 1f,
     val playbackState: Int = Player.STATE_IDLE,
+    val speed: Float = 1f,
+    val shuffle: Boolean = false,
 ) {
     val hasPrevious: Boolean
         get() = itemCount > 0 && (index > 0 || repeatMode != Player.REPEAT_MODE_OFF)

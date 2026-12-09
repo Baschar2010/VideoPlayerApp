@@ -7,18 +7,23 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.baschar.videoplayer.VideoPlayerApp
+import com.baschar.videoplayer.data.LibraryPrefs
 import com.baschar.videoplayer.data.PlaybackStateStore
+import com.baschar.videoplayer.data.PlaylistEntity
 import com.baschar.videoplayer.data.PlaylistRepository
 import com.baschar.videoplayer.data.VideoEntity
-import com.baschar.videoplayer.playback.PlaybackService
 import com.baschar.videoplayer.playback.PlaybackRules
+import com.baschar.videoplayer.playback.PlaybackService
 import com.baschar.videoplayer.playback.toMediaItem
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -26,6 +31,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
@@ -40,12 +46,31 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private val app = application as VideoPlayerApp
     private val repository: PlaylistRepository = app.container.playlistRepository
     private val stateStore: PlaybackStateStore = app.container.playbackStateStore
+    private val libraryPrefs: LibraryPrefs = app.container.libraryPrefs
 
-    val videos: StateFlow<List<VideoEntity>> = repository.videos.stateIn(
+    val playlists: StateFlow<List<PlaylistEntity>> = repository.playlists.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = emptyList(),
     )
+
+    private val _activePlaylistId = MutableStateFlow(stateStore.activePlaylistId())
+    val activePlaylistId: StateFlow<Long> = _activePlaylistId.asStateFlow()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val videos: StateFlow<List<VideoEntity>> = _activePlaylistId
+        .flatMapLatest { repository.videosFor(it) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList(),
+        )
+
+    private val _favorites = MutableStateFlow(libraryPrefs.favorites())
+    val favorites: StateFlow<Set<String>> = _favorites.asStateFlow()
+
+    private val _recent = MutableStateFlow(libraryPrefs.recent())
+    val recent: StateFlow<List<LibraryPrefs.RecentItem>> = _recent.asStateFlow()
 
     private val _playback = MutableStateFlow(PlaybackUiState())
     val playback: StateFlow<PlaybackUiState> = _playback.asStateFlow()
@@ -69,6 +94,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var pollJob: Job? = null
     private var lastAudibleVolume = 1f
+    private var resumeAfterPreview = false
+    private var controllerPlaylistId: Long? = null
 
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
@@ -87,6 +114,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     init {
         connect()
+        viewModelScope.launch {
+            val resolved = repository.ensureActivePlaylist(stateStore.activePlaylistId())
+            stateStore.saveActivePlaylistId(resolved)
+            _activePlaylistId.value = resolved
+        }
         viewModelScope.launch {
             videos.collect { refreshPlaybackState() }
         }
@@ -116,6 +148,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 connected.addListener(playerListener)
                 refreshPlaybackState()
                 startPolling()
+                viewModelScope.launch { ensureControllerQueue(connected) }
             },
             mainExecutor,
         )
@@ -128,8 +161,26 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controllerFuture = null
         pollJob?.cancel()
+        controllerPlaylistId = null
         _playback.value = PlaybackUiState()
         connect()
+    }
+
+    /**
+     * The service restores the last playlist synchronously, but a crash can leave the persisted
+     * queue and the database out of sync. Comparing media ids is cheap and self-healing.
+     */
+    private suspend fun ensureControllerQueue(player: MediaController) {
+        val playlistId = _activePlaylistId.value
+        val expected = repository.snapshot(playlistId)
+        val expectedIds = expected.map { it.id.toString() }
+        val actualIds = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }
+        if (expectedIds == actualIds) {
+            controllerPlaylistId = playlistId
+            return
+        }
+        val snapshot = stateStore.load(playlistId)
+        setQueue(player, playlistId, expected, snapshot)
     }
 
     private fun startPolling() {
@@ -176,9 +227,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             repeatMode = player.repeatMode,
             volume = player.volume.coerceIn(0f, 1f),
             playbackState = player.playbackState,
+            speed = player.playbackParameters.speed,
+            shuffle = player.shuffleModeEnabled,
         )
         if (player.volume > 0f) lastAudibleVolume = player.volume
     }
+
+    // ---------------------------------------------------------------- Videos
 
     fun addVideos(uris: List<Uri>) {
         if (uris.isEmpty()) return
@@ -188,10 +243,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             _events.trySend("Der Player ist noch nicht bereit. Bitte kurz warten und erneut versuchen.")
             return
         }
+        val playlistId = _activePlaylistId.value
         viewModelScope.launch {
             _importState.value = ImportUiState(active = true, total = uris.size)
             try {
-                val result = repository.addUris(uris) { processed, total ->
+                val result = repository.addUris(playlistId, uris) { processed, total ->
                     _importState.value = ImportUiState(
                         active = true,
                         processed = processed,
@@ -199,9 +255,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     )
                 }
                 if (result.addedItems.isNotEmpty()) {
-                    val wasEmpty = player.mediaItemCount == 0
-                    player.addMediaItems(result.addedItems.map { it.toMediaItem() })
-                    if (wasEmpty) player.prepare()
+                    if (controllerPlaylistId == playlistId) {
+                        val wasEmpty = player.mediaItemCount == 0
+                        player.addMediaItems(result.addedItems.map { it.toMediaItem() })
+                        if (wasEmpty) player.prepare()
+                    } else {
+                        setQueue(player, playlistId, repository.snapshot(playlistId))
+                    }
                 }
                 val parts = buildList {
                     if (result.added > 0) add("${result.added} hinzugefügt")
@@ -231,16 +291,21 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun removeVideo(id: Long) {
         val player = controller ?: return
+        val playlistId = _activePlaylistId.value
         viewModelScope.launch {
             runCatching {
                 val index = player.indexOfMediaId(id)
                 repository.remove(id)
-                if (index >= 0) {
+                if (index >= 0 && controllerPlaylistId == playlistId) {
                     val lastItem = player.mediaItemCount <= 1
                     player.removeMediaItem(index)
                     if (lastItem) {
                         player.stop()
-                        stateStore.save(PlaybackStateStore.Snapshot.empty(), commit = true)
+                        stateStore.save(
+                            PlaybackStateStore.Snapshot.empty(),
+                            commit = true,
+                            playlistId = playlistId,
+                        )
                     }
                 }
                 _events.send("Video aus der Playlist entfernt.")
@@ -253,11 +318,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun moveVideo(fromIndex: Int, toIndex: Int) {
         if (fromIndex == toIndex) return
         val player = controller ?: return
+        val playlistId = _activePlaylistId.value
         viewModelScope.launch {
             runCatching {
-                val reordered = repository.move(fromIndex, toIndex)
+                val reordered = repository.move(playlistId, fromIndex, toIndex)
                 if (reordered != null) {
-                    player.moveMediaItem(fromIndex, toIndex)
+                    if (controllerPlaylistId == playlistId) {
+                        player.moveMediaItem(fromIndex, toIndex)
+                    }
                     _events.send("Reihenfolge aktualisiert.")
                 }
             }.onFailure {
@@ -266,14 +334,44 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    /** Sets the individual repeat count for one video (0 = forever, 1 = once, 2..10 = times). */
+    fun setPlayCount(id: Long, count: Int) {
+        val clamped = count.coerceIn(
+            PlaylistRepository.MIN_PLAY_COUNT,
+            PlaylistRepository.MAX_PLAY_COUNT,
+        )
+        viewModelScope.launch {
+            runCatching { repository.setPlayCount(id, clamped) }
+                .onSuccess {
+                    _events.send(
+                        when (clamped) {
+                            0 -> "Dieses Video wird unendlich wiederholt."
+                            1 -> "Dieses Video wird einmal abgespielt."
+                            else -> "Dieses Video wird $clamped-mal abgespielt."
+                        },
+                    )
+                }
+                .onFailure {
+                    _events.send("Wiederholung konnte nicht gespeichert werden: ${it.message}")
+                }
+        }
+    }
+
     fun clearPlaylist() {
         val player = controller ?: return
+        val playlistId = _activePlaylistId.value
         viewModelScope.launch {
             runCatching {
-                repository.clear()
-                player.clearMediaItems()
-                player.stop()
-                stateStore.save(PlaybackStateStore.Snapshot.empty(), commit = true)
+                repository.clear(playlistId)
+                if (controllerPlaylistId == playlistId) {
+                    player.clearMediaItems()
+                    player.stop()
+                }
+                stateStore.save(
+                    PlaybackStateStore.Snapshot.empty(),
+                    commit = true,
+                    playlistId = playlistId,
+                )
                 _events.send("Playlist geleert. Die Originaldateien wurden nicht verändert.")
             }.onFailure {
                 _events.send("Playlist konnte nicht geleert werden: ${it.message ?: "Fehler"}")
@@ -281,30 +379,193 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun moveVideoToPlaylist(videoId: Long, targetPlaylistId: Long) {
+        val player = controller
+        val playlistId = _activePlaylistId.value
+        viewModelScope.launch {
+            val result = repository.moveVideoToPlaylist(videoId, targetPlaylistId)
+            if (result.success) {
+                if (player != null && controllerPlaylistId == playlistId) {
+                    val index = player.indexOfMediaId(videoId)
+                    if (index >= 0) player.removeMediaItem(index)
+                }
+                _events.send("Video in die ausgewählte Playlist verschoben.")
+            } else {
+                _events.send(result.message ?: "Video konnte nicht verschoben werden.")
+            }
+        }
+    }
+
+    fun checkMissingFiles() {
+        val playlistId = _activePlaylistId.value
+        viewModelScope.launch {
+            runCatching {
+                val result = repository.checkMissing(playlistId)
+                _events.send(
+                    if (result.missing == 0) {
+                        "Alle ${result.checked} Dateien sind weiterhin verfügbar."
+                    } else {
+                        "${result.missing} von ${result.checked} Dateien sind nicht mehr " +
+                            "auffindbar. Es wurde nichts gelöscht."
+                    },
+                )
+            }.onFailure {
+                _events.send("Prüfung fehlgeschlagen: ${it.message ?: "Unbekannter Fehler"}")
+            }
+        }
+    }
+
+    // ------------------------------------------------------------- Playlists
+
+    fun switchPlaylist(playlistId: Long) {
+        if (playlistId == _activePlaylistId.value) return
+        viewModelScope.launch { activatePlaylist(playlistId) }
+    }
+
+    fun createPlaylist(name: String) {
+        viewModelScope.launch {
+            val created = repository.createPlaylist(name)
+            if (created == null) {
+                _events.send("Bitte einen Namen für die Playlist eingeben.")
+                return@launch
+            }
+            activatePlaylist(created.id)
+            _events.send("Playlist \"${created.name}\" erstellt.")
+        }
+    }
+
+    fun renamePlaylist(playlistId: Long, name: String) {
+        viewModelScope.launch {
+            val renamed = repository.renamePlaylist(playlistId, name)
+            _events.send(
+                if (renamed) {
+                    "Playlist umbenannt."
+                } else {
+                    "Bitte einen gültigen Namen eingeben."
+                },
+            )
+        }
+    }
+
+    fun deletePlaylist(playlistId: Long) {
+        viewModelScope.launch {
+            val active = playlistId == _activePlaylistId.value
+            val result = repository.deletePlaylist(playlistId)
+            if (!result.deleted) {
+                _events.send(result.reason ?: "Playlist konnte nicht gelöscht werden.")
+                return@launch
+            }
+            if (active) {
+                val next = result.nextPlaylistId
+                if (next != null) {
+                    activatePlaylist(next)
+                }
+            }
+            _events.send("Playlist gelöscht. Deine Videodateien wurden nicht verändert.")
+        }
+    }
+
+    private suspend fun activatePlaylist(playlistId: Long) {
+        val oldPlaylistId = _activePlaylistId.value
+        val player = controller
+        if (player != null && controllerPlaylistId == oldPlaylistId) {
+            stateStore.save(captureSnapshot(player), commit = true, playlistId = oldPlaylistId)
+        }
+
+        stateStore.saveActivePlaylistId(playlistId)
+        _activePlaylistId.value = playlistId
+
+        val items = repository.snapshot(playlistId)
+        val snapshot = stateStore.load(playlistId)
+        if (player != null) {
+            setQueue(player, playlistId, items, snapshot)
+        }
+        refreshPlaybackState()
+        val name = playlists.value.firstOrNull { it.id == playlistId }?.name
+        _events.send(
+            if (name != null) "Playlist \"$name\" ist jetzt aktiv." else "Playlist gewechselt.",
+        )
+    }
+
+    private fun setQueue(
+        player: MediaController,
+        playlistId: Long,
+        videos: List<VideoEntity>,
+        snapshot: PlaybackStateStore.Snapshot = stateStore.load(playlistId),
+    ) {
+        val mediaItems = videos.map { it.toMediaItem() }
+        controllerPlaylistId = playlistId
+        if (mediaItems.isEmpty()) {
+            player.clearMediaItems()
+            player.stop()
+            return
+        }
+        val index = mediaItems
+            .indexOfFirst { it.mediaId == snapshot.lastMediaId?.toString() }
+            .takeIf { it >= 0 }
+            ?: snapshot.lastIndex.coerceIn(0, mediaItems.lastIndex)
+        player.setMediaItems(mediaItems, index, snapshot.positionMs)
+        player.repeatMode = snapshot.repeatMode
+        player.volume = snapshot.volume
+        player.setPlaybackSpeed(snapshot.speed)
+        player.shuffleModeEnabled = snapshot.shuffle
+        player.prepare()
+        player.playWhenReady = snapshot.playWhenReady
+    }
+
+    private fun captureSnapshot(player: MediaController): PlaybackStateStore.Snapshot =
+        PlaybackStateStore.Snapshot(
+            lastMediaId = player.currentMediaItem?.mediaId?.toLongOrNull()?.takeIf { it > 0L },
+            lastIndex = player.currentMediaItemIndex.coerceAtLeast(0),
+            positionMs = player.currentPosition.coerceAtLeast(0L),
+            repeatMode = player.repeatMode,
+            volume = player.volume,
+            playWhenReady = player.playWhenReady &&
+                player.playbackState != Player.STATE_ENDED &&
+                player.playbackState != Player.STATE_IDLE,
+            speed = player.playbackParameters.speed,
+            shuffle = player.shuffleModeEnabled,
+        )
+
+    // -------------------------------------------------------------- Playback
+
     fun playItem(id: Long) {
         val player = controller ?: return
         runCatching {
+            val video = videos.value.firstOrNull { it.id == id }
             val index = player.indexOfMediaId(id)
             if (index >= 0) {
                 if (player.currentMediaItemIndex != index) {
-                    player.seekTo(index, 0L)
+                    player.seekTo(index, resumePositionFor(video))
+                } else if (player.currentPosition < RESUME_MIN_POSITION_MS) {
+                    player.seekTo(index, resumePositionFor(video))
                 }
                 player.prepare()
                 player.play()
+                video?.let {
+                    libraryPrefs.recordPlayed(it.uri, it.title)
+                    _recent.value = libraryPrefs.recent()
+                }
             } else {
                 // The database and the controller can only disagree after an interrupted write.
                 // Rebuild the controller queue from the durable database once.
-                resyncPlaylist(player)
-                val retryIndex = player.indexOfMediaId(id)
-                if (retryIndex >= 0) {
-                    player.seekTo(retryIndex, 0L)
-                    player.prepare()
-                    player.play()
-                }
+                viewModelScope.launch { resyncPlaylist(player) }
             }
         }.onFailure {
             _events.trySend("Video konnte nicht gestartet werden.")
         }
+    }
+
+    /**
+     * Resume only when the saved position is meaningful and clearly before the end. A finished
+     * video starts from the beginning, which is what users expect for re-watching.
+     */
+    private fun resumePositionFor(video: VideoEntity?): Long {
+        if (video == null) return 0L
+        val saved = video.positionMs
+        if (saved < RESUME_MIN_POSITION_MS) return 0L
+        if (video.durationMs > 0L && saved > video.durationMs - RESUME_END_MARGIN_MS) return 0L
+        return saved
     }
 
     fun togglePlayPause() {
@@ -359,6 +620,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun seekBy(deltaMs: Long) {
+        val player = controller ?: return
+        val duration = player.duration
+        val max = if (duration > 0L && duration != C.TIME_UNSET) duration else Long.MAX_VALUE
+        player.seekTo((player.currentPosition + deltaMs).coerceIn(0L, max))
+    }
+
     fun seekTo(positionMs: Long) {
         val player = controller ?: return
         runCatching {
@@ -387,24 +655,127 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun cycleRepeatMode() {
         val player = controller ?: return
         player.repeatMode = PlaybackRules.nextRepeatMode(player.repeatMode)
-        stateStore.markRepeatModeChosen()
+        stateStore.markRepeatModeChosen(_activePlaylistId.value)
     }
 
     fun setRepeatMode(mode: Int) {
         controller?.repeatMode = mode.coerceIn(Player.REPEAT_MODE_OFF, Player.REPEAT_MODE_ALL)
-        stateStore.markRepeatModeChosen()
+        stateStore.markRepeatModeChosen(_activePlaylistId.value)
     }
 
-    private fun resyncPlaylist(player: MediaController) {
-        val items = videos.value.map { it.toMediaItem() }
-        if (items.isEmpty()) return
-        val currentId = player.currentMediaItem?.mediaId
+    fun toggleShuffle() {
+        val player = controller ?: return
+        player.shuffleModeEnabled = !player.shuffleModeEnabled
+    }
+
+    fun cyclePlaybackSpeed() {
+        val current = controller?.playbackParameters?.speed ?: 1f
+        val currentIndex = SPEEDS.indexOfFirst { kotlin.math.abs(it - current) < 0.01f }
+        val next = SPEEDS[(currentIndex + 1).mod(SPEEDS.size)]
+        setPlaybackSpeed(next)
+    }
+
+    fun setPlaybackSpeed(speed: Float) {
+        controller?.setPlaybackSpeed(speed.coerceIn(MIN_SPEED, MAX_SPEED))
+    }
+
+    // -------------------------------------------------------------- Subtitles
+
+    fun subtitleChoices(): List<SubtitleChoice> {
+        val player = controller ?: return emptyList()
+        val tracks = player.currentTracks
+        val choices = mutableListOf<SubtitleChoice>()
+        tracks.groups.forEachIndexed { groupIndex, group ->
+            if (group.type != C.TRACK_TYPE_TEXT) return@forEachIndexed
+            for (trackIndex in 0 until group.length) {
+                if (!group.isTrackSupported(trackIndex)) continue
+                val format = group.getTrackFormat(trackIndex)
+                choices += SubtitleChoice(
+                    groupIndex = groupIndex,
+                    trackIndex = trackIndex,
+                    label = format.label?.toString()
+                        ?: format.language?.toString()
+                        ?: "Untertitel ${choices.size + 1}",
+                )
+            }
+        }
+        return choices
+    }
+
+    fun selectEmbeddedSubtitle(choice: SubtitleChoice?) {
+        val player = controller ?: return
+        val builder = player.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, choice == null)
+        if (choice == null) {
+            builder.clearOverridesOfType(C.TRACK_TYPE_TEXT)
+        } else {
+            val group = player.currentTracks.groups.getOrNull(choice.groupIndex) ?: return
+            builder.setOverrideForType(
+                TrackSelectionOverride(group.mediaTrackGroup, choice.trackIndex),
+            )
+        }
+        player.trackSelectionParameters = builder.build()
+    }
+
+    /**
+     * Adds an external subtitle file to the current media item. The file is only referenced, not
+     * copied. Embedded subtitle tracks remain selectable through [selectEmbeddedSubtitle].
+     */
+    fun setExternalSubtitle(uri: Uri?) {
+        val player = controller ?: return
+        val index = player.currentMediaItemIndex
+        val current = player.currentMediaItem ?: return
         val position = player.currentPosition
         val wasPlaying = player.playWhenReady
-        val index = items.indexOfFirst { it.mediaId == currentId }.coerceAtLeast(0)
-        player.setMediaItems(items, index, position)
+        val builder = current.buildUpon()
+        if (uri == null) {
+            builder.setSubtitleConfigurations(emptyList())
+        } else {
+            val mime = subtitleMimeType(uri)
+            builder.setSubtitleConfigurations(
+                listOf(
+                    MediaItem.SubtitleConfiguration.Builder(uri)
+                        .setMimeType(mime)
+                        .setLanguage("und")
+                        .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+                        .build(),
+                ),
+            )
+        }
+        player.replaceMediaItem(index, builder.build())
+        player.seekTo(position)
         player.prepare()
         player.playWhenReady = wasPlaying
+    }
+
+    // -------------------------------------------------------- Favourites/Recent
+
+    fun toggleFavorite(uri: String) {
+        val favorite = libraryPrefs.toggleFavorite(uri)
+        _favorites.value = libraryPrefs.favorites()
+        _events.trySend(if (favorite) "Zu Favoriten hinzugefügt." else "Aus Favoriten entfernt.")
+    }
+
+    // --------------------------------------------------------------- Gallery
+
+    /** Pauses background playback while the gallery preview uses its own temporary player. */
+    fun pauseForPreview() {
+        val player = controller ?: return
+        resumeAfterPreview = player.playWhenReady || player.isPlaying
+        if (resumeAfterPreview) player.pause()
+    }
+
+    /** Resumes background playback when the gallery closes, if it was playing before. */
+    fun resumeAfterPreview() {
+        if (!resumeAfterPreview) return
+        resumeAfterPreview = false
+        controller?.play()
+    }
+
+    private suspend fun resyncPlaylist(player: MediaController) {
+        val playlistId = _activePlaylistId.value
+        val items = repository.snapshot(playlistId)
+        setQueue(player, playlistId, items)
     }
 
     private fun MediaController.indexOfMediaId(id: Long): Int {
@@ -425,8 +796,25 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         super.onCleared()
     }
 
+    data class SubtitleChoice(
+        val groupIndex: Int,
+        val trackIndex: Int,
+        val label: String,
+    )
+
     companion object {
         private const val POSITION_POLL_MS = 500L
         private const val PREVIOUS_RESTART_THRESHOLD_MS = 3_000L
+        private const val RESUME_MIN_POSITION_MS = 5_000L
+        private const val RESUME_END_MARGIN_MS = 10_000L
+        private const val MIN_SPEED = 0.5f
+        private const val MAX_SPEED = 2f
+        val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
+
+        private fun subtitleMimeType(uri: Uri): String = when {
+            uri.lastPathSegment?.endsWith(".vtt", ignoreCase = true) == true -> "text/vtt"
+            uri.lastPathSegment?.endsWith(".ass", ignoreCase = true) == true -> "text/x-ssa"
+            else -> "application/x-subrip"
+        }
     }
 }

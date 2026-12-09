@@ -1,13 +1,18 @@
 package com.baschar.videoplayer.ui.theme
 
 import android.app.Activity
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
@@ -17,37 +22,72 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 
-private val AppColors = darkColorScheme(
-    primary = Teal,
-    onPrimary = Ink,
-    primaryContainer = TealDeep,
-    onPrimaryContainer = TextPrimary,
-    secondary = Blue,
-    onSecondary = Ink,
-    secondaryContainer = ColorTokens.BlueContainer,
-    onSecondaryContainer = TextPrimary,
-    tertiary = Pink,
-    onTertiary = Ink,
-    background = Ink,
-    onBackground = TextPrimary,
-    surface = SurfaceLow,
-    onSurface = TextPrimary,
-    surfaceVariant = SurfaceHigh,
-    onSurfaceVariant = TextSecondary,
-    surfaceContainer = SurfaceHigh,
-    surfaceContainerHigh = SurfaceHighest,
-    outline = OutlineSoft,
-    outlineVariant = OutlineSoft,
-    error = Red,
-    onError = Ink,
-    errorContainer = ColorTokens.RedContainer,
-    onErrorContainer = TextPrimary,
+/** User-selectable appearance. SYSTEM follows the phone setting. */
+enum class ThemeMode {
+    SYSTEM,
+    LIGHT,
+    DARK,
+    ;
+
+    companion object {
+        fun fromStorage(value: String?): ThemeMode =
+            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: SYSTEM
+    }
+}
+
+private fun darkScheme(colors: AppColors): ColorScheme = darkColorScheme(
+    primary = colors.teal,
+    onPrimary = colors.onTeal,
+    primaryContainer = colors.tealDeep,
+    onPrimaryContainer = colors.textPrimary,
+    secondary = colors.blue,
+    onSecondary = colors.onTeal,
+    secondaryContainer = Color(0xFF1E3A5F),
+    onSecondaryContainer = colors.textPrimary,
+    tertiary = colors.pink,
+    onTertiary = colors.onTeal,
+    background = colors.background,
+    onBackground = colors.textPrimary,
+    surface = colors.surfaceLow,
+    onSurface = colors.textPrimary,
+    surfaceVariant = colors.surfaceHigh,
+    onSurfaceVariant = colors.textSecondary,
+    surfaceContainer = colors.surfaceHigh,
+    surfaceContainerHigh = colors.surfaceHighest,
+    outline = colors.outlineSoft,
+    outlineVariant = colors.outlineSoft,
+    error = colors.red,
+    onError = colors.onTeal,
+    errorContainer = Color(0xFF4C1D1D),
+    onErrorContainer = colors.textPrimary,
 )
 
-private object ColorTokens {
-    val BlueContainer = androidx.compose.ui.graphics.Color(0xFF1E3A5F)
-    val RedContainer = androidx.compose.ui.graphics.Color(0xFF4C1D1D)
-}
+private fun lightScheme(colors: AppColors): ColorScheme = lightColorScheme(
+    primary = colors.teal,
+    onPrimary = colors.onTeal,
+    primaryContainer = Color(0xFFCCFBF1),
+    onPrimaryContainer = Color(0xFF134E4A),
+    secondary = colors.blue,
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFDBEAFE),
+    onSecondaryContainer = Color(0xFF1E3A8A),
+    tertiary = colors.pink,
+    onTertiary = Color.White,
+    background = colors.background,
+    onBackground = colors.textPrimary,
+    surface = colors.surfaceLow,
+    onSurface = colors.textPrimary,
+    surfaceVariant = colors.surfaceHigh,
+    onSurfaceVariant = colors.textSecondary,
+    surfaceContainer = colors.surfaceHigh,
+    surfaceContainerHigh = colors.surfaceHighest,
+    outline = colors.outlineSoft,
+    outlineVariant = colors.outlineSoft,
+    error = colors.red,
+    onError = Color.White,
+    errorContainer = Color(0xFFFEE2E2),
+    onErrorContainer = Color(0xFF7F1D1D),
+)
 
 private val AppTypography = Typography(
     displaySmall = TextStyle(
@@ -133,23 +173,37 @@ private val AppShapes = Shapes(
 )
 
 @Composable
-fun VideoPlayerTheme(content: @Composable () -> Unit) {
+fun VideoPlayerTheme(
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    content: @Composable () -> Unit,
+) {
+    val systemDark = isSystemInDarkTheme()
+    val dark = when (themeMode) {
+        ThemeMode.SYSTEM -> systemDark
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
+    val colors = if (dark) DarkAppColors else LightAppColors
+    val scheme = if (dark) darkScheme(colors) else lightScheme(colors)
+
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect
             window.statusBarColor = android.graphics.Color.TRANSPARENT
-            window.navigationBarColor = android.graphics.Color.BLACK
+            window.navigationBarColor = colors.background.toArgb()
             WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = false
-                isAppearanceLightNavigationBars = false
+                isAppearanceLightStatusBars = !dark
+                isAppearanceLightNavigationBars = !dark
             }
         }
     }
-    MaterialTheme(
-        colorScheme = AppColors,
-        typography = AppTypography,
-        shapes = AppShapes,
-        content = content,
-    )
+    CompositionLocalProvider(LocalAppColors provides colors) {
+        MaterialTheme(
+            colorScheme = scheme,
+            typography = AppTypography,
+            shapes = AppShapes,
+            content = content,
+        )
+    }
 }

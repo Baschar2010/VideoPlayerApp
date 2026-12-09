@@ -1,11 +1,17 @@
 package com.baschar.videoplayer.ui
 
+import com.baschar.videoplayer.ui.theme.AppTheme
+import com.baschar.videoplayer.ui.theme.ThemeMode
+
 import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.util.Rational
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContract
@@ -13,6 +19,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,23 +40,37 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Brightness6
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.DriveFileMove
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FastRewind
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.VolumeOff
@@ -62,6 +85,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -77,6 +101,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -88,48 +113,55 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import coil.request.videoFrameMillis
+import com.baschar.videoplayer.data.PlaylistEntity
 import com.baschar.videoplayer.data.VideoEntity
-import com.baschar.videoplayer.ui.theme.Amber
-import com.baschar.videoplayer.ui.theme.Ink
-import com.baschar.videoplayer.ui.theme.OutlineSoft
-import com.baschar.videoplayer.ui.theme.Red
-import com.baschar.videoplayer.ui.theme.SurfaceHigh
-import com.baschar.videoplayer.ui.theme.SurfaceHighest
-import com.baschar.videoplayer.ui.theme.SurfaceLow
-import com.baschar.videoplayer.ui.theme.Teal
-import com.baschar.videoplayer.ui.theme.TealDeep
-import com.baschar.videoplayer.ui.theme.TextMuted
-import com.baschar.videoplayer.ui.theme.TextPrimary
-import com.baschar.videoplayer.ui.theme.TextSecondary
 import com.baschar.videoplayer.update.ReleaseInfo
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
- * Root screen. All state comes from the two ViewModels; this file contains only presentation and
+ * Root screen. All state comes from the ViewModels; this file contains only presentation and
  * user intent, which keeps the playback/update logic testable and the UI replaceable.
  */
 @Composable
 fun PlayerRoute(
     playerViewModel: PlayerViewModel,
     updateViewModel: UpdateViewModel,
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit,
 ) {
     val context = LocalContext.current
     val videos by playerViewModel.videos.collectAsStateWithLifecycle()
+    val playlists by playerViewModel.playlists.collectAsStateWithLifecycle()
+    val activePlaylistId by playerViewModel.activePlaylistId.collectAsStateWithLifecycle()
+    val favorites by playerViewModel.favorites.collectAsStateWithLifecycle()
+    val recent by playerViewModel.recent.collectAsStateWithLifecycle()
     val playback by playerViewModel.playback.collectAsStateWithLifecycle()
     val controller by playerViewModel.controllerState.collectAsStateWithLifecycle()
     val importState by playerViewModel.importState.collectAsStateWithLifecycle()
@@ -137,6 +169,7 @@ fun PlayerRoute(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val activePlaylist = playlists.firstOrNull { it.id == activePlaylistId }
 
     LaunchedEffect(playerViewModel) {
         launch {
@@ -151,14 +184,12 @@ fun PlayerRoute(
         }
     }
 
-    // Primary path: the system photo picker shows the gallery and starts in multi-select mode.
-    // It needs no storage permission and returns the selected videos in selection order.
+    // System fallbacks: photo picker (no permission needed) and document picker.
     val galleryVideoLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(),
     ) { uris ->
         if (uris.isNotEmpty()) playerViewModel.addVideos(uris)
     }
-    // Secondary path: the document picker for videos that are not indexed by the gallery.
     val filesVideoLauncher = rememberLauncherForActivityResult(OpenVideosContract()) { uris ->
         if (uris.isNotEmpty()) playerViewModel.addVideos(uris)
     }
@@ -168,6 +199,7 @@ fun PlayerRoute(
         )
     }
     val launchFilesPicker: () -> Unit = { filesVideoLauncher.launch(Unit) }
+
     val uiPrefs = remember {
         context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE)
     }
@@ -195,6 +227,46 @@ fun PlayerRoute(
     var showAbout by rememberSaveable { mutableStateOf(false) }
     var showUpdateDialog by rememberSaveable { mutableStateOf(false) }
     var showClearPlaylistDialog by rememberSaveable { mutableStateOf(false) }
+    var showLibrary by rememberSaveable { mutableStateOf(false) }
+    var showCreatePlaylist by rememberSaveable { mutableStateOf(false) }
+    var showRenamePlaylist by rememberSaveable { mutableStateOf(false) }
+    var showDeletePlaylist by rememberSaveable { mutableStateOf(false) }
+    var showSubtitleDialog by rememberSaveable { mutableStateOf(false) }
+    var showFullscreen by rememberSaveable { mutableStateOf(false) }
+    var moveVideo by remember { mutableStateOf<VideoEntity?>(null) }
+    var playCountVideo by remember { mutableStateOf<VideoEntity?>(null) }
+
+    val subtitleLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
+            playerViewModel.setExternalSubtitle(uri)
+            scope.launch { snackbarHostState.showSnackbar("Untertiteldatei geladen.") }
+        }
+    }
+
+    val closeLibrary: () -> Unit = {
+        showLibrary = false
+        playerViewModel.resumeAfterPreview()
+    }
+    val openLibrary: () -> Unit = {
+        playerViewModel.pauseForPreview()
+        showLibrary = true
+    }
+    val openSystemGalleryFromLibrary: () -> Unit = {
+        closeLibrary()
+        launchGalleryPicker()
+    }
+    val openFilesFromLibrary: () -> Unit = {
+        closeLibrary()
+        launchFilesPicker()
+    }
 
     val release = updateState.release
     LaunchedEffect(updateState.shouldAutoPrompt) {
@@ -218,8 +290,8 @@ fun PlayerRoute(
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Transparent,
-                    titleContentColor = TextPrimary,
-                    actionIconContentColor = TextSecondary,
+                    titleContentColor = AppTheme.colors.textPrimary,
+                    actionIconContentColor = AppTheme.colors.textSecondary,
                 ),
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -227,13 +299,13 @@ fun PlayerRoute(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Teal),
+                                .background(AppTheme.colors.teal),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.PlayArrow,
                                 contentDescription = null,
-                                tint = Ink,
+                                tint = AppTheme.colors.onTeal,
                                 modifier = Modifier.size(24.dp),
                             )
                         }
@@ -242,17 +314,23 @@ fun PlayerRoute(
                             Text(
                                 text = "VideoPlayer",
                                 style = MaterialTheme.typography.titleLarge,
-                                color = TextPrimary,
+                                color = AppTheme.colors.textPrimary,
                             )
                             Text(
                                 text = "Deine Videos. Offline. Ohne Werbung.",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = TextMuted,
+                                color = AppTheme.colors.textMuted,
                             )
                         }
                     }
                 },
                 actions = {
+                    IconButton(onClick = openLibrary) {
+                        Icon(
+                            imageVector = Icons.Filled.PhotoLibrary,
+                            contentDescription = "Videogalerie öffnen",
+                        )
+                    }
                     IconButton(onClick = { showSettings = true }) {
                         Icon(
                             imageVector = Icons.Filled.Settings,
@@ -305,10 +383,25 @@ fun PlayerRoute(
                 }
             }
 
+            item(key = "playlist_switcher") {
+                PlaylistSwitcher(
+                    playlists = playlists,
+                    activePlaylist = activePlaylist,
+                    videoCount = videos.size,
+                    onSwitch = playerViewModel::switchPlaylist,
+                    onCreate = { showCreatePlaylist = true },
+                    onRename = { showRenamePlaylist = true },
+                    onDelete = { showDeletePlaylist = true },
+                    onCheckMissing = playerViewModel::checkMissingFiles,
+                )
+            }
+
             if (videos.isEmpty()) {
                 item(key = "empty_state") {
                     EmptyState(
-                        onAdd = launchGalleryPicker,
+                        playlistName = activePlaylist?.name ?: "Meine Playlist",
+                        onOpenGallery = openLibrary,
+                        onAddFromSystem = launchGalleryPicker,
                         onAddFromFiles = launchFilesPicker,
                     )
                 }
@@ -318,6 +411,7 @@ fun PlayerRoute(
                         controller = controller,
                         playback = playback,
                         currentVideo = currentVideo,
+                        isFavorite = currentVideo?.uri?.let { it in favorites } == true,
                         onTogglePlay = playerViewModel::togglePlayPause,
                         onNext = playerViewModel::next,
                         onPrevious = playerViewModel::previous,
@@ -325,15 +419,35 @@ fun PlayerRoute(
                         onVolume = playerViewModel::setVolume,
                         onToggleMute = playerViewModel::toggleMute,
                         onCycleRepeat = playerViewModel::cycleRepeatMode,
+                        onToggleShuffle = playerViewModel::toggleShuffle,
+                        onCycleSpeed = playerViewModel::cyclePlaybackSpeed,
+                        onOpenSubtitles = { showSubtitleDialog = true },
+                        onFullscreen = {
+                            if (controller != null) showFullscreen = true
+                        },
+                        onEnterPip = {
+                            if (!context.enterPipMode()) {
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(
+                                        "Bild-in-Bild wird von diesem Gerät nicht unterstützt.",
+                                    )
+                                }
+                            }
+                        },
+                        onToggleFavorite = {
+                            currentVideo?.let { playerViewModel.toggleFavorite(it.uri) }
+                        },
                     )
                 }
 
                 item(key = "playlist_header") {
                     PlaylistHeader(
+                        playlistName = activePlaylist?.name ?: "Meine Playlist",
                         count = videos.size,
                         totalDurationMs = videos.sumOf { it.durationMs },
-                        onAdd = launchGalleryPicker,
+                        onAdd = openLibrary,
                         onAddFromFiles = launchFilesPicker,
+                        onCheckMissing = playerViewModel::checkMissingFiles,
                         onClear = { showClearPlaylistDialog = true },
                     )
                 }
@@ -348,6 +462,7 @@ fun PlayerRoute(
                         isCurrent = video.id == currentVideo?.id,
                         isFirst = index == 0,
                         isLast = index == videos.lastIndex,
+                        isFavorite = video.uri in favorites,
                         onPlay = { playerViewModel.playItem(video.id) },
                         onMoveUp = {
                             if (index > 0) playerViewModel.moveVideo(index, index - 1)
@@ -355,6 +470,9 @@ fun PlayerRoute(
                         onMoveDown = {
                             if (index < videos.lastIndex) playerViewModel.moveVideo(index, index + 1)
                         },
+                        onToggleFavorite = { playerViewModel.toggleFavorite(video.uri) },
+                        onMoveToPlaylist = { moveVideo = video },
+                        onSetPlayCount = { playCountVideo = video },
                         onRemove = { playerViewModel.removeVideo(video.id) },
                     )
                 }
@@ -362,9 +480,11 @@ fun PlayerRoute(
                 item(key = "playlist_footer") {
                     Text(
                         text = "Deine Originaldateien bleiben unverändert. Die App speichert nur " +
-                            "Verweise auf die ausgewählten Videos.",
+                            "Verweise auf die ausgewählten Videos. Wischgesten im Player ändern " +
+                            "Helligkeit (links) und Lautstärke (rechts), Doppeltippen spult " +
+                            "10 Sekunden.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = TextMuted,
+                        color = AppTheme.colors.textMuted,
                         modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp),
                     )
                 }
@@ -372,10 +492,136 @@ fun PlayerRoute(
         }
     }
 
+    if (showLibrary) {
+        LibraryScreen(
+            existingUris = videos.map { it.uri }.toSet(),
+            favorites = favorites,
+            recent = recent,
+            onToggleFavorite = playerViewModel::toggleFavorite,
+            onAdd = { uris ->
+                playerViewModel.addVideos(uris)
+                closeLibrary()
+            },
+            onOpenSystemGallery = openSystemGalleryFromLibrary,
+            onOpenFiles = openFilesFromLibrary,
+            onClose = closeLibrary,
+        )
+    }
+
+    val activeController = controller
+    if (showFullscreen && activeController != null) {
+        FullscreenPlayer(
+            controller = activeController,
+            playback = playback,
+            title = currentVideo?.title ?: "Video",
+            isFavorite = currentVideo?.uri?.let { it in favorites } == true,
+            onTogglePlay = playerViewModel::togglePlayPause,
+            onNext = playerViewModel::next,
+            onPrevious = playerViewModel::previous,
+            onSeek = playerViewModel::seekTo,
+            onVolume = playerViewModel::setVolume,
+            onSeekBy = playerViewModel::seekBy,
+            onToggleFavorite = {
+                currentVideo?.let { playerViewModel.toggleFavorite(it.uri) }
+            },
+            onClose = { showFullscreen = false },
+        )
+    }
+
+    if (showSubtitleDialog) {
+        SubtitleDialog(
+            choices = playerViewModel.subtitleChoices(),
+            onSelectEmbedded = { choice ->
+                playerViewModel.selectEmbeddedSubtitle(choice)
+                showSubtitleDialog = false
+            },
+            onPickFile = {
+                showSubtitleDialog = false
+                subtitleLauncher.launch(
+                    arrayOf(
+                        "application/x-subrip",
+                        "text/vtt",
+                        "text/plain",
+                        "application/octet-stream",
+                        "text/*",
+                    ),
+                )
+            },
+            onRemoveExternal = {
+                playerViewModel.setExternalSubtitle(null)
+                showSubtitleDialog = false
+            },
+            onDismiss = { showSubtitleDialog = false },
+        )
+    }
+
+    if (showCreatePlaylist) {
+        PlaylistNameDialog(
+            title = "Neue Playlist",
+            initialName = "",
+            confirmLabel = "Erstellen",
+            onConfirm = { name ->
+                showCreatePlaylist = false
+                playerViewModel.createPlaylist(name)
+            },
+            onDismiss = { showCreatePlaylist = false },
+        )
+    }
+
+    if (showRenamePlaylist) {
+        PlaylistNameDialog(
+            title = "Playlist umbenennen",
+            initialName = activePlaylist?.name.orEmpty(),
+            confirmLabel = "Speichern",
+            onConfirm = { name ->
+                showRenamePlaylist = false
+                activePlaylist?.let { playerViewModel.renamePlaylist(it.id, name) }
+            },
+            onDismiss = { showRenamePlaylist = false },
+        )
+    }
+
+    if (showDeletePlaylist) {
+        DeletePlaylistDialog(
+            playlistName = activePlaylist?.name ?: "Meine Playlist",
+            onConfirm = {
+                showDeletePlaylist = false
+                activePlaylist?.let { playerViewModel.deletePlaylist(it.id) }
+            },
+            onDismiss = { showDeletePlaylist = false },
+        )
+    }
+
+    moveVideo?.let { video ->
+        MoveToPlaylistDialog(
+            videoTitle = video.title,
+            targets = playlists.filter { it.id != activePlaylistId },
+            onMove = { targetId ->
+                playerViewModel.moveVideoToPlaylist(video.id, targetId)
+                moveVideo = null
+            },
+            onDismiss = { moveVideo = null },
+        )
+    }
+
+    playCountVideo?.let { video ->
+        PlayCountDialog(
+            videoTitle = video.title,
+            currentCount = video.playCount,
+            onConfirm = { count ->
+                playerViewModel.setPlayCount(video.id, count)
+                playCountVideo = null
+            },
+            onDismiss = { playCountVideo = null },
+        )
+    }
+
     if (showSettings) {
         SettingsSheet(
             updateState = updateState,
             lastCheckLabel = updateViewModel.formattedLastCheck(),
+            themeMode = themeMode,
+            onThemeModeChange = onThemeModeChange,
             onDismiss = { showSettings = false },
             onToggleAutoCheck = updateViewModel::setAutoCheckEnabled,
             onCheckNow = updateViewModel::checkNow,
@@ -464,7 +710,7 @@ fun PlayerRoute(
                         playerViewModel.clearPlaylist()
                     },
                 ) {
-                    Text("Playlist leeren", color = Red)
+                    Text("Playlist leeren", color = AppTheme.colors.red)
                 }
             },
             dismissButton = {
@@ -497,14 +743,14 @@ private fun UpdateBanner(release: ReleaseInfo, onOpen: () -> Unit) {
             Icon(
                 imageVector = if (release.critical) Icons.Filled.WarningAmber else Icons.Filled.SystemUpdate,
                 contentDescription = null,
-                tint = if (release.critical) Red else Teal,
+                tint = if (release.critical) AppTheme.colors.red else AppTheme.colors.teal,
             )
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Update ${release.version} verfügbar",
                     style = MaterialTheme.typography.titleSmall,
-                    color = TextPrimary,
+                    color = AppTheme.colors.textPrimary,
                 )
                 Text(
                     text = if (release.critical) {
@@ -513,11 +759,11 @@ private fun UpdateBanner(release: ReleaseInfo, onOpen: () -> Unit) {
                         "Neu: Version ${release.version}. Jetzt ansehen."
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary,
+                    color = AppTheme.colors.textSecondary,
                 )
             }
             TextButton(onClick = onOpen) {
-                Text("Ansehen", color = Teal, fontWeight = FontWeight.Bold)
+                Text("Ansehen", color = AppTheme.colors.teal, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -526,8 +772,8 @@ private fun UpdateBanner(release: ReleaseInfo, onOpen: () -> Unit) {
 @Composable
 private fun NotificationHintCard(onEnable: () -> Unit, onDismiss: () -> Unit) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = SurfaceHigh),
-        border = BorderStroke(1.dp, OutlineSoft),
+        colors = CardDefaults.cardColors(containerColor = AppTheme.colors.surfaceHigh),
+        border = BorderStroke(1.dp, AppTheme.colors.outlineSoft),
         shape = RoundedCornerShape(18.dp),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -535,13 +781,13 @@ private fun NotificationHintCard(onEnable: () -> Unit, onDismiss: () -> Unit) {
                 Icon(
                     imageVector = Icons.Filled.NotificationsActive,
                     contentDescription = null,
-                    tint = Amber,
+                    tint = AppTheme.colors.amber,
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
                     text = "Wiedergabe im Hintergrund steuern",
                     style = MaterialTheme.typography.titleSmall,
-                    color = TextPrimary,
+                    color = AppTheme.colors.textPrimary,
                 )
             }
             Spacer(Modifier.height(6.dp))
@@ -549,7 +795,7 @@ private fun NotificationHintCard(onEnable: () -> Unit, onDismiss: () -> Unit) {
                 text = "Erlaube Benachrichtigungen, damit du Play/Pause, Zurück und Weiter auch " +
                     "bei gesperrtem Bildschirm bedienen kannst.",
                 style = MaterialTheme.typography.bodySmall,
-                color = TextSecondary,
+                color = AppTheme.colors.textSecondary,
             )
             Spacer(Modifier.height(10.dp))
             Row(
@@ -558,7 +804,7 @@ private fun NotificationHintCard(onEnable: () -> Unit, onDismiss: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TextButton(onClick = onDismiss) {
-                    Text("Später", color = TextMuted)
+                    Text("Später", color = AppTheme.colors.textMuted)
                 }
                 Spacer(Modifier.width(8.dp))
                 FilledTonalButton(onClick = onEnable) {
@@ -572,14 +818,14 @@ private fun NotificationHintCard(onEnable: () -> Unit, onDismiss: () -> Unit) {
 @Composable
 private fun ImportProgressCard(importState: ImportUiState) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = SurfaceHigh),
+        colors = CardDefaults.cardColors(containerColor = AppTheme.colors.surfaceHigh),
         shape = RoundedCornerShape(18.dp),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = "Videos werden hinzugefügt …",
                 style = MaterialTheme.typography.titleSmall,
-                color = TextPrimary,
+                color = AppTheme.colors.textPrimary,
             )
             Spacer(Modifier.height(8.dp))
             if (importState.total > 0) {
@@ -589,21 +835,21 @@ private fun ImportProgressCard(importState: ImportUiState) {
                             .coerceIn(0f, 1f)
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    color = Teal,
-                    trackColor = SurfaceHighest,
+                    color = AppTheme.colors.teal,
+                    trackColor = AppTheme.colors.surfaceHighest,
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = "${importState.processed.coerceAtMost(importState.total)} von " +
                         "${importState.total} geprüft",
                     style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary,
+                    color = AppTheme.colors.textSecondary,
                 )
             } else {
                 LinearProgressIndicator(
                     modifier = Modifier.fillMaxWidth(),
-                    color = Teal,
-                    trackColor = SurfaceHighest,
+                    color = AppTheme.colors.teal,
+                    trackColor = AppTheme.colors.surfaceHighest,
                 )
             }
         }
@@ -611,10 +857,15 @@ private fun ImportProgressCard(importState: ImportUiState) {
 }
 
 @Composable
-private fun EmptyState(onAdd: () -> Unit, onAddFromFiles: () -> Unit) {
+private fun EmptyState(
+    playlistName: String,
+    onOpenGallery: () -> Unit,
+    onAddFromSystem: () -> Unit,
+    onAddFromFiles: () -> Unit,
+) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = SurfaceLow),
-        border = BorderStroke(1.dp, OutlineSoft),
+        colors = CardDefaults.cardColors(containerColor = AppTheme.colors.surfaceLow),
+        border = BorderStroke(1.dp, AppTheme.colors.outlineSoft),
         shape = RoundedCornerShape(24.dp),
     ) {
         Column(
@@ -628,38 +879,42 @@ private fun EmptyState(onAdd: () -> Unit, onAddFromFiles: () -> Unit) {
                     .size(76.dp)
                     .clip(CircleShape)
                     .background(
-                        Brush.linearGradient(listOf(TealDeep, SurfaceHighest)),
+                        Brush.linearGradient(listOf(AppTheme.colors.tealDeep, AppTheme.colors.surfaceHighest)),
                     ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Filled.VideoLibrary,
                     contentDescription = null,
-                    tint = TextPrimary,
+                    tint = AppTheme.colors.textPrimary,
                     modifier = Modifier.size(38.dp),
                 )
             }
             Spacer(Modifier.height(18.dp))
             Text(
-                text = "Noch keine Videos",
+                text = "\"$playlistName\" ist noch leer",
                 style = MaterialTheme.typography.headlineSmall,
-                color = TextPrimary,
+                color = AppTheme.colors.textPrimary,
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Wähle mehrere Videos gleichzeitig aus deiner Galerie oder aus dem " +
-                    "Dateispeicher. Die Dateien werden nur gelesen, nie kopiert oder verändert.",
+                text = "Öffne die Videogalerie, sieh dir Videos in großer Vorschau an und wähle " +
+                    "mehrere gleichzeitig aus. Die Dateien werden nur gelesen, nie kopiert oder " +
+                    "verändert.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = TextSecondary,
+                color = AppTheme.colors.textSecondary,
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(20.dp))
-            Button(onClick = onAdd) {
-                Icon(Icons.Filled.Add, contentDescription = null)
+            Button(onClick = onOpenGallery) {
+                Icon(Icons.Filled.PhotoLibrary, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Videos aus Galerie auswählen")
+                Text("Videogalerie öffnen")
             }
             Spacer(Modifier.height(4.dp))
+            TextButton(onClick = onAddFromSystem) {
+                Text("Systemauswahl verwenden")
+            }
             TextButton(onClick = onAddFromFiles) {
                 Text("Aus Dateien auswählen")
             }
@@ -667,13 +922,13 @@ private fun EmptyState(onAdd: () -> Unit, onAddFromFiles: () -> Unit) {
             Text(
                 text = "Mehrfachauswahl möglich · ein Klick zum Hinzufügen",
                 style = MaterialTheme.typography.labelSmall,
-                color = TextMuted,
+                color = AppTheme.colors.textMuted,
             )
             Spacer(Modifier.height(10.dp))
             Text(
                 text = "Keine Werbung · kein Konto · keine Cloud",
                 style = MaterialTheme.typography.labelSmall,
-                color = TextMuted,
+                color = AppTheme.colors.textMuted,
             )
         }
     }
@@ -684,6 +939,7 @@ private fun PlayerCard(
     controller: MediaController?,
     playback: PlaybackUiState,
     currentVideo: VideoEntity?,
+    isFavorite: Boolean,
     onTogglePlay: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
@@ -691,10 +947,16 @@ private fun PlayerCard(
     onVolume: (Float) -> Unit,
     onToggleMute: () -> Unit,
     onCycleRepeat: () -> Unit,
+    onToggleShuffle: () -> Unit,
+    onCycleSpeed: () -> Unit,
+    onOpenSubtitles: () -> Unit,
+    onFullscreen: () -> Unit,
+    onEnterPip: () -> Unit,
+    onToggleFavorite: () -> Unit,
 ) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = SurfaceLow),
-        border = BorderStroke(1.dp, OutlineSoft),
+        colors = CardDefaults.cardColors(containerColor = AppTheme.colors.surfaceLow),
+        border = BorderStroke(1.dp, AppTheme.colors.outlineSoft),
         shape = RoundedCornerShape(24.dp),
     ) {
         Column {
@@ -702,39 +964,60 @@ private fun PlayerCard(
                 controller = controller,
                 playback = playback,
                 onTogglePlay = onTogglePlay,
+                onSeekBy = { /* wired from fullscreen/gesture helper */ },
+                onVolume = onVolume,
             )
 
             Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text = "JETZT",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Teal,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = currentVideo?.title ?: "Keine Wiedergabe",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = TextPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = if (playback.itemCount > 0) {
-                        "Video ${(playback.index + 1).coerceAtMost(playback.itemCount)} von " +
-                            "${playback.itemCount}" +
-                            if (currentVideo != null && currentVideo.durationMs > 0) {
-                                " · ${formatDuration(currentVideo.durationMs)}"
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "JETZT",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = AppTheme.colors.teal,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = currentVideo?.title ?: "Keine Wiedergabe",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = AppTheme.colors.textPrimary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = if (playback.itemCount > 0) {
+                                "Video ${(playback.index + 1).coerceAtMost(playback.itemCount)} von " +
+                                    "${playback.itemCount}" +
+                                    if (currentVideo != null && currentVideo.durationMs > 0) {
+                                        " · ${formatDuration(currentVideo.durationMs)}"
+                                    } else {
+                                        ""
+                                    }
                             } else {
-                                ""
-                            }
-                    } else {
-                        "Playlist wird vorbereitet …"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary,
-                )
+                                "Playlist wird vorbereitet …"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = AppTheme.colors.textSecondary,
+                        )
+                    }
+                    IconButton(onClick = onToggleFavorite) {
+                        Icon(
+                            imageVector = if (isFavorite) {
+                                Icons.Filled.Favorite
+                            } else {
+                                Icons.Filled.FavoriteBorder
+                            },
+                            contentDescription = if (isFavorite) {
+                                "Aus Favoriten entfernen"
+                            } else {
+                                "Zu Favoriten hinzufügen"
+                            },
+                            tint = if (isFavorite) AppTheme.colors.red else AppTheme.colors.textMuted,
+                        )
+                    }
+                }
 
                 Spacer(Modifier.height(12.dp))
                 SeekBar(
@@ -747,51 +1030,15 @@ private fun PlayerCard(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OutlinedButton(
-                        onClick = onCycleRepeat,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        border = BorderStroke(
-                            1.dp,
-                            if (playback.repeatMode != Player.REPEAT_MODE_OFF) Teal else OutlineSoft,
-                        ),
-                    ) {
-                        Icon(
-                            imageVector = if (playback.repeatMode == Player.REPEAT_MODE_ONE) {
-                                Icons.Filled.RepeatOne
-                            } else {
-                                Icons.Filled.Repeat
-                            },
-                            contentDescription = "Wiederholung",
-                            tint = if (playback.repeatMode != Player.REPEAT_MODE_OFF) Teal else TextMuted,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "Wiederholung: ${repeatModeLabel(playback.repeatMode)}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (playback.repeatMode != Player.REPEAT_MODE_OFF) {
-                                TextPrimary
-                            } else {
-                                TextSecondary
-                            },
-                        )
-                    }
-
-                    Spacer(Modifier.weight(1f))
-
-                    IconButton(
-                        onClick = onPrevious,
-                        enabled = playback.hasPrevious,
-                    ) {
+                    IconButton(onClick = onPrevious, enabled = playback.hasPrevious) {
                         Icon(
                             imageVector = Icons.Filled.SkipPrevious,
                             contentDescription = "Vorheriges Video",
                             modifier = Modifier.size(30.dp),
-                            tint = if (playback.hasPrevious) TextPrimary else TextMuted,
+                            tint = if (playback.hasPrevious) AppTheme.colors.textPrimary else AppTheme.colors.textMuted,
                         )
                     }
-
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.weight(1f))
                     FilledIconButton(
                         onClick = onTogglePlay,
                         modifier = Modifier.size(58.dp),
@@ -800,7 +1047,7 @@ private fun PlayerCard(
                             CircularProgressIndicator(
                                 modifier = Modifier.size(24.dp),
                                 strokeWidth = 2.dp,
-                                color = Ink,
+                                color = AppTheme.colors.onTeal,
                             )
                         } else {
                             Icon(
@@ -811,26 +1058,93 @@ private fun PlayerCard(
                                 },
                                 contentDescription = if (playback.isPlaying) "Pause" else "Abspielen",
                                 modifier = Modifier.size(32.dp),
-                                tint = Ink,
+                                tint = AppTheme.colors.onTeal,
                             )
                         }
                     }
-                    Spacer(Modifier.width(4.dp))
-
-                    IconButton(
-                        onClick = onNext,
-                        enabled = playback.hasNext,
-                    ) {
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = onNext, enabled = playback.hasNext) {
                         Icon(
                             imageVector = Icons.Filled.SkipNext,
                             contentDescription = "Nächstes Video",
                             modifier = Modifier.size(30.dp),
-                            tint = if (playback.hasNext) TextPrimary else TextMuted,
+                            tint = if (playback.hasNext) AppTheme.colors.textPrimary else AppTheme.colors.textMuted,
                         )
                     }
                 }
 
                 Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = onCycleRepeat,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            if (playback.repeatMode != Player.REPEAT_MODE_OFF) AppTheme.colors.teal else AppTheme.colors.outlineSoft,
+                        ),
+                    ) {
+                        Icon(
+                            imageVector = if (playback.repeatMode == Player.REPEAT_MODE_ONE) {
+                                Icons.Filled.RepeatOne
+                            } else {
+                                Icons.Filled.Repeat
+                            },
+                            contentDescription = "Wiederholung",
+                            tint = if (playback.repeatMode != Player.REPEAT_MODE_OFF) AppTheme.colors.teal else AppTheme.colors.textMuted,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = repeatModeLabel(playback.repeatMode),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (playback.repeatMode != Player.REPEAT_MODE_OFF) {
+                                AppTheme.colors.textPrimary
+                            } else {
+                                AppTheme.colors.textSecondary
+                            },
+                        )
+                    }
+                    ControlChip(
+                        icon = Icons.Filled.Shuffle,
+                        label = "Zufall",
+                        active = playback.shuffle,
+                        onClick = onToggleShuffle,
+                    )
+                    ControlChip(
+                        icon = Icons.Filled.FastForward,
+                        label = formatSpeed(playback.speed),
+                        active = playback.speed != 1f,
+                        onClick = onCycleSpeed,
+                    )
+                    ControlChip(
+                        icon = Icons.Filled.Subtitles,
+                        label = "Untertitel",
+                        active = false,
+                        onClick = onOpenSubtitles,
+                    )
+                    ControlChip(
+                        icon = Icons.Filled.Fullscreen,
+                        label = "Vollbild",
+                        active = false,
+                        onClick = onFullscreen,
+                    )
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        ControlChip(
+                            icon = Icons.Filled.PictureInPictureAlt,
+                            label = "PiP",
+                            active = false,
+                            onClick = onEnterPip,
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(4.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -847,7 +1161,7 @@ private fun PlayerCard(
                             } else {
                                 "Stummschalten"
                             },
-                            tint = TextSecondary,
+                            tint = AppTheme.colors.textSecondary,
                         )
                     }
                     Slider(
@@ -860,7 +1174,7 @@ private fun PlayerCard(
                     Text(
                         text = "${(playback.volume.coerceIn(0f, 1f) * 100).toInt()} %",
                         style = MaterialTheme.typography.labelSmall,
-                        color = TextMuted,
+                        color = AppTheme.colors.textMuted,
                         modifier = Modifier.width(42.dp),
                     )
                 }
@@ -870,21 +1184,72 @@ private fun PlayerCard(
 }
 
 @Composable
+private fun ControlChip(
+    icon: ImageVector,
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+        border = BorderStroke(1.dp, if (active) AppTheme.colors.teal else AppTheme.colors.outlineSoft),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (active) AppTheme.colors.teal else AppTheme.colors.textMuted,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(5.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (active) AppTheme.colors.textPrimary else AppTheme.colors.textSecondary,
+        )
+    }
+}
+
+@Composable
 private fun VideoSurface(
     controller: MediaController?,
     playback: PlaybackUiState,
     onTogglePlay: () -> Unit,
+    onSeekBy: (Long) -> Unit,
+    onVolume: (Float) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val activity = context.findActivity()
+    var brightness by remember {
+        mutableFloatStateOf(
+            activity?.window?.attributes?.screenBrightness?.takeIf { it >= 0f } ?: 0.5f,
+        )
+    }
+    var volumeLevel by remember { mutableFloatStateOf(playback.volume) }
+    var gestureLabel by remember { mutableStateOf<String?>(null) }
+    var gestureIcon by remember { mutableStateOf<ImageVector?>(null) }
+
+    LaunchedEffect(playback.volume) {
+        volumeLevel = playback.volume.coerceIn(0f, 1f)
+    }
+    LaunchedEffect(gestureLabel) {
+        if (gestureLabel != null) {
+            delay(900)
+            gestureLabel = null
+        }
+    }
+
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .aspectRatio(16f / 9f)
             .background(Color.Black),
     ) {
         if (controller != null) {
             AndroidView(
-                factory = { context ->
-                    PlayerView(context).apply {
+                factory = { ctx ->
+                    PlayerView(ctx).apply {
                         useController = false
                         setBackgroundColor(android.graphics.Color.BLACK)
                         player = controller
@@ -901,25 +1266,99 @@ private fun VideoSurface(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
-                        Brush.linearGradient(listOf(Ink, SurfaceHighest)),
+                        Brush.linearGradient(listOf(AppTheme.colors.background, AppTheme.colors.surfaceHighest)),
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                CircularProgressIndicator(color = Teal, strokeWidth = 2.dp)
+                CircularProgressIndicator(color = AppTheme.colors.teal, strokeWidth = 2.dp)
             }
         }
 
-        // Transparent tap target: tapping the video toggles playback. The native PlayerView has no
-        // controls of its own, so all controls stay consistent between app and notification.
+        // Gesture + tap overlay. The native PlayerView has no controls, so app and notification
+        // stay consistent. Double-tap left/right seeks; vertical swipes adjust brightness/volume.
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onTogglePlay,
-                ),
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onTap = { onTogglePlay() },
+                        onDoubleTap = { offset ->
+                            when {
+                                offset.x < size.width / 3f -> {
+                                    onSeekBy(-10_000L)
+                                    gestureLabel = "−10 s"
+                                    gestureIcon = Icons.Filled.FastRewind
+                                }
+                                offset.x > size.width * 2f / 3f -> {
+                                    onSeekBy(10_000L)
+                                    gestureLabel = "+10 s"
+                                    gestureIcon = Icons.Filled.FastForward
+                                }
+                                else -> onTogglePlay()
+                            }
+                        },
+                    )
+                }
+                .pointerInput(Unit) {
+                    var leftSide = true
+                    detectVerticalDragGestures(
+                        onDragStart = { offset: Offset ->
+                            leftSide = offset.x < size.width / 2f
+                        },
+                        onVerticalDrag = { change, dragAmount ->
+                            change.consume()
+                            val delta = -dragAmount / size.height.toFloat()
+                            if (leftSide) {
+                                brightness = (brightness + delta).coerceIn(0.01f, 1f)
+                                activity?.let { act ->
+                                    val params = act.window.attributes
+                                    params.screenBrightness = brightness
+                                    act.window.attributes = params
+                                }
+                                gestureIcon = Icons.Filled.Brightness6
+                                gestureLabel = "Helligkeit ${(brightness * 100).roundToInt()} %"
+                            } else {
+                                volumeLevel = (volumeLevel + delta).coerceIn(0f, 1f)
+                                onVolume(volumeLevel)
+                                gestureIcon = if (volumeLevel <= 0f) {
+                                    Icons.Filled.VolumeOff
+                                } else {
+                                    Icons.Filled.VolumeUp
+                                }
+                                gestureLabel = "Lautstärke ${(volumeLevel * 100).roundToInt()} %"
+                            }
+                        },
+                    )
+                },
         )
+
+        gestureLabel?.let { label ->
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 14.dp),
+                shape = RoundedCornerShape(12.dp),
+                color = Color.Black.copy(alpha = 0.72f),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = gestureIcon ?: Icons.Filled.VolumeUp,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White,
+                    )
+                }
+            }
+        }
 
         if (!playback.isPlaying && !playback.isBuffering && controller != null) {
             Box(
@@ -952,6 +1391,243 @@ private fun VideoSurface(
                     style = MaterialTheme.typography.labelSmall,
                     color = Color.White,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FullscreenPlayer(
+    controller: MediaController,
+    playback: PlaybackUiState,
+    title: String,
+    isFavorite: Boolean,
+    onTogglePlay: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onSeek: (Long) -> Unit,
+    onVolume: (Float) -> Unit,
+    onSeekBy: (Long) -> Unit,
+    onToggleFavorite: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val context = LocalContext.current
+    val activity = context.findActivity()
+
+    DisposableEffect(Unit) {
+        val previousOrientation = activity?.requestedOrientation
+            ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        val window = activity?.window
+        val insetsController = window?.let {
+            WindowCompat.getInsetsController(it, it.decorView)
+        }
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        insetsController?.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        insetsController?.hide(WindowInsetsCompat.Type.systemBars())
+
+        onDispose {
+            insetsController?.show(WindowInsetsCompat.Type.systemBars())
+            activity?.requestedOrientation = previousOrientation
+        }
+    }
+
+    Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        Surface(modifier = Modifier.fillMaxSize(), color = Color.Black) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    VideoSurface(
+                        controller = controller,
+                        playback = playback,
+                        onTogglePlay = onTogglePlay,
+                        onSeekBy = onSeekBy,
+                        onVolume = onVolume,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color.Black.copy(alpha = 0.86f))
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = onToggleFavorite) {
+                            Icon(
+                                imageVector = if (isFavorite) {
+                                    Icons.Filled.Favorite
+                                } else {
+                                    Icons.Filled.FavoriteBorder
+                                },
+                                contentDescription = null,
+                                tint = if (isFavorite) AppTheme.colors.red else Color.White,
+                            )
+                        }
+                        TextButton(onClick = onClose) {
+                            Text("Vollbild beenden", color = AppTheme.colors.teal)
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(onClick = onPrevious, enabled = playback.hasPrevious) {
+                            Icon(
+                                imageVector = Icons.Filled.SkipPrevious,
+                                contentDescription = "Vorheriges Video",
+                                tint = if (playback.hasPrevious) Color.White else AppTheme.colors.textMuted,
+                            )
+                        }
+                        IconButton(onClick = onTogglePlay) {
+                            Icon(
+                                imageVector = if (playback.isPlaying) {
+                                    Icons.Filled.Pause
+                                } else {
+                                    Icons.Filled.PlayArrow
+                                },
+                                contentDescription = "Play/Pause",
+                                tint = Color.White,
+                            )
+                        }
+                        IconButton(onClick = onNext, enabled = playback.hasNext) {
+                            Icon(
+                                imageVector = Icons.Filled.SkipNext,
+                                contentDescription = "Nächstes Video",
+                                tint = if (playback.hasNext) Color.White else AppTheme.colors.textMuted,
+                            )
+                        }
+                        Slider(
+                            value = if (playback.durationMs > 0L) {
+                                (playback.positionMs.toFloat() / playback.durationMs.toFloat())
+                                    .coerceIn(0f, 1f)
+                            } else {
+                                0f
+                            },
+                            onValueChange = { fraction ->
+                                if (playback.durationMs > 0L) {
+                                    onSeek((fraction * playback.durationMs).toLong())
+                                }
+                            },
+                            enabled = playback.durationMs > 0L,
+                            valueRange = 0f..1f,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = "${formatDuration(playback.positionMs)} / " +
+                                formatDuration(playback.durationMs),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubtitleDialog(
+    choices: List<PlayerViewModel.SubtitleChoice>,
+    onSelectEmbedded: (PlayerViewModel.SubtitleChoice?) -> Unit,
+    onPickFile: () -> Unit,
+    onRemoveExternal: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Untertitel") },
+        text = {
+            Column {
+                Text(
+                    text = "Eingebettete Untertitel werden direkt aus dem Video gelesen. " +
+                        "Externe Untertiteldateien (.srt, .vtt, .ass) werden nur referenziert.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = AppTheme.colors.textSecondary,
+                )
+                Spacer(Modifier.height(10.dp))
+                LazyColumn(modifier = Modifier.heightIn(max = 240.dp)) {
+                    item {
+                        SubtitleRow(
+                            label = "Aus",
+                            selected = choices.isEmpty(),
+                            onClick = { onSelectEmbedded(null) },
+                        )
+                    }
+                    items(choices.size) { index ->
+                        val choice = choices[index]
+                        SubtitleRow(
+                            label = choice.label,
+                            selected = false,
+                            onClick = { onSelectEmbedded(choice) },
+                        )
+                    }
+                }
+                HorizontalDivider(color = AppTheme.colors.outlineSoft)
+                TextButton(onClick = onPickFile) {
+                    Text("Untertiteldatei wählen", color = AppTheme.colors.teal)
+                }
+                TextButton(onClick = onRemoveExternal) {
+                    Text("Externen Untertitel entfernen", color = AppTheme.colors.textMuted)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Schließen")
+            }
+        },
+    )
+}
+
+@Composable
+private fun SubtitleRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick),
+        color = if (selected) AppTheme.colors.surfaceHighest else Color.Transparent,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Subtitles,
+                contentDescription = null,
+                tint = if (selected) AppTheme.colors.teal else AppTheme.colors.textMuted,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = AppTheme.colors.textPrimary,
+                modifier = Modifier.weight(1f),
+            )
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = AppTheme.colors.teal,
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
@@ -1004,12 +1680,12 @@ private fun SeekBar(playback: PlaybackUiState, onSeek: (Long) -> Unit) {
             Text(
                 text = formatDuration(displayPosition),
                 style = MaterialTheme.typography.labelSmall,
-                color = TextSecondary,
+                color = AppTheme.colors.textSecondary,
             )
             Text(
                 text = formatDuration(duration),
                 style = MaterialTheme.typography.labelSmall,
-                color = TextMuted,
+                color = AppTheme.colors.textMuted,
             )
         }
     }
@@ -1017,10 +1693,12 @@ private fun SeekBar(playback: PlaybackUiState, onSeek: (Long) -> Unit) {
 
 @Composable
 private fun PlaylistHeader(
+    playlistName: String,
     count: Int,
     totalDurationMs: Long,
     onAdd: () -> Unit,
     onAddFromFiles: () -> Unit,
+    onCheckMissing: () -> Unit,
     onClear: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -1032,15 +1710,17 @@ private fun PlaylistHeader(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Playlist",
+                text = playlistName,
                 style = MaterialTheme.typography.titleLarge,
-                color = TextPrimary,
+                color = AppTheme.colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = "$count ${if (count == 1) "Video" else "Videos"} · " +
                     formatPlaylistDuration(totalDurationMs),
                 style = MaterialTheme.typography.bodySmall,
-                color = TextSecondary,
+                color = AppTheme.colors.textSecondary,
             )
         }
         FilledTonalButton(
@@ -1057,7 +1737,7 @@ private fun PlaylistHeader(
                 Icon(
                     imageVector = Icons.Filled.MoreVert,
                     contentDescription = "Weitere Optionen",
-                    tint = TextSecondary,
+                    tint = AppTheme.colors.textSecondary,
                 )
             }
             DropdownMenu(
@@ -1070,7 +1750,7 @@ private fun PlaylistHeader(
                         Icon(
                             imageVector = Icons.Filled.VideoLibrary,
                             contentDescription = null,
-                            tint = TextSecondary,
+                            tint = AppTheme.colors.textSecondary,
                         )
                     },
                     onClick = {
@@ -1079,12 +1759,26 @@ private fun PlaylistHeader(
                     },
                 )
                 DropdownMenuItem(
+                    text = { Text("Fehlende Dateien prüfen") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Filled.Search,
+                            contentDescription = null,
+                            tint = AppTheme.colors.textSecondary,
+                        )
+                    },
+                    onClick = {
+                        menuOpen = false
+                        onCheckMissing()
+                    },
+                )
+                DropdownMenuItem(
                     text = { Text("Playlist leeren") },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Filled.DeleteOutline,
                             contentDescription = null,
-                            tint = Red,
+                            tint = AppTheme.colors.red,
                         )
                     },
                     onClick = {
@@ -1104,29 +1798,34 @@ private fun PlaylistItemRow(
     isCurrent: Boolean,
     isFirst: Boolean,
     isLast: Boolean,
+    isFavorite: Boolean,
     onPlay: () -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onMoveToPlaylist: () -> Unit,
+    onSetPlayCount: () -> Unit,
     onRemove: () -> Unit,
 ) {
     val context = LocalContext.current
+    var menuOpen by remember { mutableStateOf(false) }
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onPlay),
         colors = CardDefaults.cardColors(
-            containerColor = if (isCurrent) SurfaceHighest else SurfaceLow,
+            containerColor = if (isCurrent) AppTheme.colors.surfaceHighest else AppTheme.colors.surfaceLow,
         ),
         border = BorderStroke(
             width = 1.dp,
-            color = if (isCurrent) Teal else OutlineSoft,
+            color = if (isCurrent) AppTheme.colors.teal else AppTheme.colors.outlineSoft,
         ),
         shape = RoundedCornerShape(16.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+                .padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -1134,11 +1833,12 @@ private fun PlaylistItemRow(
                     .width(76.dp)
                     .height(52.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(SurfaceHighest),
+                    .background(AppTheme.colors.surfaceHighest),
             ) {
                 AsyncImage(
                     model = ImageRequest.Builder(context)
                         .data(Uri.parse(video.uri))
+                        .videoFrameMillis(1_000L)
                         .crossfade(true)
                         .build(),
                     contentDescription = null,
@@ -1166,19 +1866,39 @@ private fun PlaylistItemRow(
             Spacer(Modifier.width(10.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = video.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = if (isCurrent) TextPrimary else TextPrimary.copy(alpha = 0.92f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = video.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (isCurrent) AppTheme.colors.textPrimary else AppTheme.colors.textPrimary.copy(alpha = 0.92f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (isFavorite) {
+                        Spacer(Modifier.width(5.dp))
+                        Icon(
+                            imageVector = Icons.Filled.Favorite,
+                            contentDescription = "Favorit",
+                            tint = AppTheme.colors.red,
+                            modifier = Modifier.size(13.dp),
+                        )
+                    }
+                }
                 Spacer(Modifier.height(2.dp))
                 if (!video.lastError.isNullOrBlank()) {
                     Text(
                         text = video.lastError,
                         style = MaterialTheme.typography.bodySmall,
-                        color = Red,
+                        color = AppTheme.colors.red,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else if (video.missing) {
+                    Text(
+                        text = "Datei nicht mehr auffindbar – bitte erneut hinzufügen.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AppTheme.colors.amber,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -1187,14 +1907,31 @@ private fun PlaylistItemRow(
                         Text(
                             text = "${index + 1}.",
                             style = MaterialTheme.typography.labelSmall,
-                            color = TextMuted,
+                            color = AppTheme.colors.textMuted,
                         )
                         if (isCurrent) {
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = "LÄUFT",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Teal,
+                                color = AppTheme.colors.teal,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        if (video.durationMs > 0L) {
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = formatBytes(video.sizeBytes),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = AppTheme.colors.textMuted,
+                            )
+                        }
+                        if (video.playCount != 1) {
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = if (video.playCount == 0) "∞" else "${video.playCount}×",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = AppTheme.colors.teal,
                                 fontWeight = FontWeight.Bold,
                             )
                         }
@@ -1203,42 +1940,108 @@ private fun PlaylistItemRow(
             }
 
             Column(
-                modifier = Modifier.width(32.dp),
+                modifier = Modifier.width(30.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 IconButton(
                     onClick = onMoveUp,
                     enabled = !isFirst,
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(30.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Filled.ArrowUpward,
                         contentDescription = "Nach oben",
-                        tint = if (isFirst) TextMuted.copy(alpha = 0.35f) else TextSecondary,
-                        modifier = Modifier.size(17.dp),
+                        tint = if (isFirst) AppTheme.colors.textMuted.copy(alpha = 0.35f) else AppTheme.colors.textSecondary,
+                        modifier = Modifier.size(16.dp),
                     )
                 }
                 IconButton(
                     onClick = onMoveDown,
                     enabled = !isLast,
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(30.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Filled.ArrowDownward,
                         contentDescription = "Nach unten",
-                        tint = if (isLast) TextMuted.copy(alpha = 0.35f) else TextSecondary,
-                        modifier = Modifier.size(17.dp),
+                        tint = if (isLast) AppTheme.colors.textMuted.copy(alpha = 0.35f) else AppTheme.colors.textSecondary,
+                        modifier = Modifier.size(16.dp),
                     )
                 }
             }
 
-            IconButton(onClick = onRemove, modifier = Modifier.size(40.dp)) {
-                Icon(
-                    imageVector = Icons.Filled.DeleteOutline,
-                    contentDescription = "Aus Playlist entfernen",
-                    tint = TextMuted,
-                    modifier = Modifier.size(20.dp),
-                )
+            Box {
+                IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(38.dp)) {
+                    Icon(
+                        imageVector = Icons.Filled.MoreVert,
+                        contentDescription = "Video-Optionen",
+                        tint = AppTheme.colors.textMuted,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(if (isFavorite) "Aus Favoriten entfernen" else "Favorisieren")
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = if (isFavorite) {
+                                    Icons.Filled.Favorite
+                                } else {
+                                    Icons.Filled.FavoriteBorder
+                                },
+                                contentDescription = null,
+                                tint = AppTheme.colors.red,
+                            )
+                        },
+                        onClick = {
+                            menuOpen = false
+                            onToggleFavorite()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Wiederholungen festlegen") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Filled.Repeat,
+                                contentDescription = null,
+                                tint = AppTheme.colors.textSecondary,
+                            )
+                        },
+                        onClick = {
+                            menuOpen = false
+                            onSetPlayCount()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("In andere Playlist verschieben") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Filled.DriveFileMove,
+                                contentDescription = null,
+                                tint = AppTheme.colors.textSecondary,
+                            )
+                        },
+                        onClick = {
+                            menuOpen = false
+                            onMoveToPlaylist()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Aus Playlist entfernen", color = AppTheme.colors.red) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Filled.DeleteOutline,
+                                contentDescription = null,
+                                tint = AppTheme.colors.red,
+                            )
+                        },
+                        onClick = {
+                            menuOpen = false
+                            onRemove()
+                        },
+                    )
+                }
             }
         }
     }
@@ -1281,6 +2084,34 @@ private fun openUrl(context: Context, url: String) {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
     }
+}
+
+private fun formatSpeed(speed: Float): String {
+    val text = if (speed % 1f == 0f) {
+        speed.toInt().toString()
+    } else {
+        String.format(Locale.GERMANY, "%.2f", speed).trimEnd('0').trimEnd(',')
+    }
+    return "$text×"
+}
+
+private fun Context.findActivity(): Activity? {
+    var current: Context? = this
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        current = current.baseContext
+    }
+    return current as? Activity
+}
+
+/** Enters PiP when supported. Returns false instead of crashing on older devices. */
+private fun Context.enterPipMode(): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+    val activity = findActivity() ?: return false
+    val params = android.app.PictureInPictureParams.Builder()
+        .setAspectRatio(Rational(16, 9))
+        .build()
+    return runCatching { activity.enterPictureInPictureMode(params) }.getOrDefault(false)
 }
 
 private const val KEY_NOTIFICATION_HINT_DISMISSED = "notification_hint_dismissed"

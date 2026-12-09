@@ -1,6 +1,6 @@
 # Architektur
 
-Dieses Dokument beschreibt den Aufbau von **VideoPlayerApp 1.0.2** und die Regeln, die bei Erweiterungen eingehalten werden sollten.
+Dieses Dokument beschreibt den Aufbau von **VideoPlayerApp 1.1.0** und die Regeln, die bei Erweiterungen eingehalten werden sollten.
 
 ---
 
@@ -20,9 +20,9 @@ Dieses Dokument beschreibt den Aufbau von **VideoPlayerApp 1.0.2** und die Regel
 ```text
 ┌─────────────────────────────────────────────────────────────┐
 │ UI (Jetpack Compose)                                        │
-│  MainActivity → PlayerRoute → PlayerScreen / SettingsSheet  │
-│  UpdateDialog · LegalDialog · Theme                         │
-│  PlayerViewModel · UpdateViewModel                          │
+│  MainActivity → PlayerRoute → PlayerScreen / LibraryScreen   │
+│  PlaylistControls · SettingsSheet · UpdateDialog · Theme      │
+│  PlayerViewModel · UpdateViewModel                            │
 │         │ MediaController (Binder)      │ Coroutines        │
 ├─────────┼────────────────────────────────┼──────────────────┤
 │ PlaybackService (Media3 MediaSessionService)                │
@@ -30,11 +30,11 @@ Dieses Dokument beschreibt den Aufbau von **VideoPlayerApp 1.0.2** und die Regel
 │  PlaybackRules (pur) · MediaItemMapper                      │
 ├──────────────────────────────┬───────────────────────────────┤
 │ data                          │ update                        │
-│  Room (Playlist = Wahrheit)   │  GitHubReleaseClient          │
+│  Room (Playlists = Wahrheit)  │  GitHubReleaseClient          │
 │  PlaylistRepository           │  UpdateRepository             │
 │  PlaybackStateStore (Prefs)   │  UpdateStore (Prefs)          │
-│  VideoMetadataReader          │  ApkVerifier                  │
-│                               │  UpdateInstaller              │
+│  LibraryPrefs · MediaStore    │  ApkVerifier                  │
+│  VideoMetadataReader          │  UpdateInstaller              │
 │                               │  UpdateScheduler / Worker     │
 └──────────────────────────────┴───────────────────────────────┘
 ```
@@ -48,20 +48,27 @@ Dieses Dokument beschreibt den Aufbau von **VideoPlayerApp 1.0.2** und die Regel
 | `VideoPlayerApp.kt` | `Application`: Container aufbauen, Coil `ImageLoader`, Update-Scheduler starten, Cache aufräumen. |
 | `AppContainer.kt` | Expliziter Dependency-Container (Datenbank, Repositories, Stores). Kein DI-Framework nötig; später austauschbar. |
 | `MainActivity.kt` | Setzt Theme und Compose-Inhalt, Edge-to-Edge. |
-| `data/AppDatabase.kt` | Room-Datenbank, Version 1, Schemaexport aktiviert. |
-| `data/VideoEntity.kt` | Playlist-Eintrag: URI, Titel, Dauer, Sortierschlüssel, Fehlertext. |
-| `data/VideoDao.kt` | Abfragen und Transaktionen für Reihenfolge/CRUD. |
-| `data/PlaylistRepository.kt` | Fachlogik: hinzufügen, deduplizieren, verschieben, entfernen, Fehlerflags. |
-| `data/VideoMetadataReader.kt` | Liest Anzeigename und Dauer über `ContentResolver`/`MediaMetadataRetriever`. |
-| `data/PlaybackStateStore.kt` | SharedPreferences für letztes Video, Position, Repeat, Volume, playWhenReady. |
-| `playback/PlaybackService.kt` | Besitzt den ExoPlayer, verbindet MediaSession, behandelt Fehler, persistiert Zustand, stellt die Playlist wieder her. |
-| `playback/PlaybackRules.kt` | Reine Regeln für Repeat-Zyklus, Vor/Zurück und Fehler-Skip. |
+| `data/AppDatabase.kt` | Room-Datenbank, Version 2, Schemaexport aktiviert, `MIGRATION_1_2`. |
+| `data/PlaylistEntity.kt` | Benannte Playlist (Name, Erstellzeit, Sortierschlüssel). |
+| `data/VideoEntity.kt` | Playlist-Eintrag: Playlist-ID, URI, Titel, Dauer, Größe, Position, Fehlertext, `playCount`. |
+| `data/PlaylistDao.kt` / `VideoDao.kt` | Abfragen und Transaktionen für Playlists, Reihenfolge und CRUD, jeweils playlist-scoped. |
+| `data/PlaylistRepository.kt` | Fachlogik: Playlist-CRUD, hinzufügen, deduplizieren, verschieben (intern/zwischen Playlists), Wiederholungsanzahl, Fehlerflags. |
+| `data/MediaStoreVideoSource.kt` | Lippender, berechtigungsbasierter Zugriff auf die Gerätegalerie (`MediaStore.Video`). |
+| `data/LibraryVideo.kt` | Reine Bibliotheksfilter- und Sortierlogik (Name/Datum/Größe/Dauer, Favoriten). |
+| `data/LibraryPrefs.kt` | Favoriten und zuletzt gespielt per URI in SharedPreferences. |
+| `data/VideoMetadataReader.kt` | Liest Anzeigename, Dauer und Größe über `ContentResolver`/`MediaMetadataRetriever`. |
+| `data/PlaybackStateStore.kt` | SharedPreferences für aktive Playlist und **pro Playlist** letztes Video, Position, Repeat, Volume, Speed, Shuffle, playWhenReady. |
+| `playback/PlaybackService.kt` | Besitzt den ExoPlayer, verbindet MediaSession, behandelt Fehler, persistiert Zustand, stellt die Playlist wieder her und setzt die Wiederholungsanzahl pro Video um. |
+| `playback/PlaybackRules.kt` | Reine Regeln für Repeat-Zyklus, Vor/Zurück, Fehler-Skip und `shouldRepeatVideo`. |
 | `playback/MediaItemMapper.kt` | `VideoEntity` → `MediaItem` mit Metadaten. |
 | `playback/PlaybackNotification.kt` | Medienkanal/-benachrichtigung. |
 | `ui/PlayerViewModel.kt` | Verbindet `MediaController`, beobachtet Player-Ereignisse, führt Playlist- und Wiedergabeaktionen aus. |
 | `ui/UpdateViewModel.kt` | Update-Status, Prüfen, Snooze, Download, Installation, Öffnen der Release-Seite. |
-| `ui/PlayerScreen.kt` | Hauptoberfläche, SAF-Mehrfachauswahl, Playlist, Dialoge. |
-| `ui/SettingsSheet.kt` | Einstellungen und rechtliche Dialoge. |
+| `ui/PlayerScreen.kt` | Hauptoberfläche, Galerie-/SAF-Auswahl, Vollbild/PiP, Gesten, Untertitel, Playlist, Dialoge. |
+| `ui/LibraryScreen.kt` | In-App-Galerie mit Vorschau, Suche, Sortierung, Favoriten und Mehrfachauswahl. |
+| `ui/PlaylistControls.kt` | Playlist-Umschalter/-Dialoge und `PlayCountDialog` für die Wiederholungsanzahl pro Video. |
+| `ui/SettingsSheet.kt` | Einstellungen (inkl. Hell/Dunkel/System) und rechtliche Dialoge. |
+| `ui/theme/` | Semantische Farben `AppColors`, Hell-/Dunkel-Schemata und `ThemeMode`. |
 | `ui/UpdateDialog.kt` | Update-Hinweis, Versionsvergleich, Download-/Installationsfortschritt. |
 | `update/GitHubReleaseClient.kt` | GitHub-API, Host-Allowlist, Asset-Auswahl, Prüfsummen-Extraktion. |
 | `update/UpdateRepository.kt` | Orchestriert Prüfung, Cache und Fehlerbehandlung. |
@@ -86,18 +93,19 @@ Dieses Dokument beschreibt den Aufbau von **VideoPlayerApp 1.0.2** und die Regel
 
 ### 4.2 Video hinzufügen
 
-1. SAF-Picker liefert `content://`-URIs mit persistierbarer Leseberechtigung.
-2. `PlayerViewModel.addVideos` ruft `PlaylistRepository.addUris`.
-3. Repository liest Metadaten, ignoriert Duplikate (Unique-Index auf URI), hängt Einträge mit fortlaufendem `sortOrder` an.
+1. Die In-App-Galerie liest `MediaStore.Video` (nur mit Medienberechtigung) oder der SAF-Picker liefert `content://`-URIs mit persistierbarer Leseberechtigung; Photo Picker/Dateiauswahl sind Fallbacks ohne Medienberechtigung.
+2. `PlayerViewModel.addVideos` ruft `PlaylistRepository.addUris(playlistId, …)`.
+3. Repository liest Metadaten, ignoriert Duplikate (Unique-Index auf `(playlistId, uri)`), hängt Einträge mit fortlaufendem `sortOrder` an und setzt `playCount = 1`.
 4. Room-Flow aktualisiert die UI.
 5. Der Service wird über den Controller angewiesen, die Medienliste neu aufzubauen; die aktuelle Wiedergabe bleibt erhalten, wenn möglich.
 
 ### 4.3 Wiedergabe
 
 - Die UI ruft **nie** direkt einen Player auf, sondern `PlayerViewModel` → `MediaController`.
-- Der Service bleibt die einzige Instanz mit echtem `ExoPlayer`.
+- Der Service bleibt die einzige Instanz mit echtem `ExoPlayer`. Die Galerie-Vorschau nutzt einen separaten, temporären Player und pausiert den Hintergrunddienst während der Vorschau; beim Schließen wird der vorherige Zustand wiederhergestellt.
 - Der Controller spiegelt `isPlaying`, Position, Dauer, Repeat-Modus und Medienliste in `PlaybackUiState`.
 - Die Benachrichtigung wird von Media3 aus der Session erzeugt; Play/Pause/Prev/Next laufen über dieselben Player-Kommandos.
+- **Wiederholungsanzahl pro Video:** Der Service zählt abgeschlossene automatische Wiedergaben pro Medien-ID. Bei `STATE_ENDED` bzw. einem automatischen Übergang entscheidet `PlaybackRules.shouldRepeatVideo`, ob dasselbe Video erneut startet (`0` = unendlich, `1` = einmal, `2..10` = Anzahl). Ein manueller Sprung zählt nicht.
 
 ### 4.4 Fehlerfall
 
@@ -120,11 +128,14 @@ Dieses Dokument beschreibt den Aufbau von **VideoPlayerApp 1.0.2** und die Regel
 
 ## 5. Persistenz
 
-### 5.1 Room (Playlist)
+### 5.1 Room (Playlists)
 
-- Tabelle `videos` mit Unique-Index auf `uri`.
-- `sortOrder` bestimmt die Reihenfolge; nach jedem Verschieben wird normalisiert.
-- Schemaexport nach `app/schemas/` ist aktiviert, damit Migrationen getestet werden können.
+- Tabelle `playlists` (Name, Erstellzeit, Sortierschlüssel) und Tabelle `videos`.
+- Fremdschlüssel `videos.playlistId` → `playlists.id` mit `ON DELETE CASCADE`; beim Löschen einer Playlist verschwinden nur Referenzen, nie Dateien.
+- Eindeutiger Index auf `(playlistId, uri)`: dasselbe Video darf in mehreren Playlists liegen, aber nicht doppelt in derselben.
+- `videos.playCount` speichert die Wiederholungsanzahl (0 = unendlich, 1 = einmal, 2–10 = Anzahl).
+- `videos.positionMs` speichert die letzte Position **pro Video**; `sortOrder` bestimmt die Reihenfolge und wird nach jedem Verschieben normalisiert.
+- Schemaexport nach `app/schemas/` ist aktiviert. `MIGRATION_1_2` überführt die bisherige Einzel-Playlist verlustfrei in Playlist 1 („Meine Playlist“) und erhält IDs, Reihenfolge, Titel, Dauer und Fehlerflags.
 - `fallbackToDestructiveMigration` ist **nicht** aktiv. Künftige Schemaänderungen brauchen eine explizite `Migration`.
 
 **Regel für neue Versionen:**
@@ -139,9 +150,10 @@ Dieses Dokument beschreibt den Aufbau von **VideoPlayerApp 1.0.2** und die Regel
 
 | Datei | Inhalt |
 |---|---|
-| `playback_state` | letzte Medien-ID, Index, Position, Repeat, Volume, playWhenReady |
+| `playback_state` | aktive Playlist-ID; pro Playlist letzte Medien-ID, Index, Position, Repeat, Volume, Speed, Shuffle, playWhenReady (Playlist 1 nutzt die alten Schlüsselnamen) |
 | `update_state` | letzter Check/Fehler, gecachtes Release, gesehene Version, Snooze, Auto-Check |
-| `ui_prefs` | Ausblenden des Benachrichtigungshinweises |
+| `ui_prefs` | Ausblenden des Benachrichtigungshinweises, gewähltes Design (`theme_mode`) |
+| `library_prefs` | Favoriten-URIs und zuletzt gespielte Videos |
 
 Die Werte werden beim Lesen validiert und auf sichere Bereiche begrenzt (z. B. Repeat 0–2, Volume 0–1).
 
@@ -160,8 +172,9 @@ Die Werte werden beim Lesen validiert und auf sichere Bereiche begrenzt (z. B. R
 - `nextRepeatMode`: ALL → ONE → OFF → ALL.
 - `adjacentIndex`: Vor/Zurück inklusive Wrap-Verhalten je nach Repeat-Modus.
 - `nextPlayableIndex`: überspringt fehlgeschlagene Einträge, verhindert Endlosschleifen.
+- `shouldRepeatVideo`: entscheidet anhand von Konfiguration und abgeschlossenen Wiedergaben, ob ein einzelnes Video erneut startet.
 
-Diese Regeln werden sowohl von der UI (manuelles Vor/Zurück) als auch vom Service (Fehler-Skip) verwendet, damit das Verhalten konsistent ist.
+Diese Regeln werden sowohl von der UI (manuelles Vor/Zurück) als auch vom Service (Fehler-Skip, Wiederholungsanzahl) verwendet, damit das Verhalten konsistent ist.
 
 ---
 
@@ -217,6 +230,7 @@ Die UI kommuniziert nur über ViewModels, `MediaController` und Room. Ein Austau
 ## 10. Bekannte technische Schulden
 
 - Update-Installationsablauf ist mangels Gerät nicht Ende-zu-Ende getestet.
+- Galerie-Vorschau, PiP, Vollbild-Gesten, Untertitel und die Wiederholungsanzahl pro Video sind nicht auf echter Hardware getestet.
 - Keine instrumentierten UI-Tests (`androidTest`) ausgeführt.
 - Keine Baseline-Profile oder Makrobenchmarks.
 - Thumbnail-Erzeugung kann bei exotischen Codecs fehlschlagen; die Wiedergabe bleibt davon unabhängig.

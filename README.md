@@ -1,12 +1,12 @@
 # VideoPlayerApp
 
-Ein moderner, werbefreier Video-Player für **deine eigenen Videos** – mit Playlist, automatischer Endlosschleife, echter Hintergrundwiedergabe und einem sicheren In-App-Update-System über offizielle GitHub-Releases.
+Ein moderner, werbefreier Video-Player für **deine eigenen Videos** – mit Galerie-Vorschau, beliebig vielen Playlists, Wiederholungsanzahl pro Video, automatischer Endlosschleife, echter Hintergrundwiedergabe und einem sicheren In-App-Update-System über offizielle GitHub-Releases.
 
 Entwickelt mit Kotlin, Jetpack Compose, Media3/ExoPlayer und Room. Keine Cloud, kein Konto, keine Werbung, keine Tracker, keine kostenpflichtigen Dienste.
 
-> **Aktuelle Version:** 1.0.2 (VersionCode 3) · **Release:** v1.0.2 · 6. Dezember 2026
+> **Aktuelle Version:** 1.1.0 (VersionCode 4) · **Release:** v1.1.0 · 9. Dezember 2026
 >
-> **Wichtig zur Ehrlichkeit:** Die App wurde vollständig gebaut und mit 45 automatisierten Unit-/Datenbanktests geprüft. Ein Test auf einem echten Android-Gerät oder Emulator war in dieser Umgebung **nicht möglich** (kein Gerät, kein Emulator installiert). Details und die vollständige Testmatrix stehen in [docs/TESTING.md](docs/TESTING.md).
+> **Wichtig zur Ehrlichkeit:** Die App wurde vollständig gebaut und mit 69 automatisierten Unit-/Datenbanktests geprüft (inklusive Migration von 1.0.x). Ein Test auf einem echten Android-Gerät oder Emulator war in dieser Umgebung **nicht möglich** (kein Gerät, kein Emulator installiert). Neue Hardware-Funktionen wie PiP, Gesten, Galerie-Vorschau und die Wiederholungsanzahl sind daher logisch getestet, aber nicht auf einem Gerät verifiziert. Details und die vollständige Testmatrix stehen in [docs/TESTING.md](docs/TESTING.md).
 
 ---
 
@@ -32,22 +32,37 @@ Entwickelt mit Kotlin, Jetpack Compose, Media3/ExoPlayer und Room. Keine Cloud, 
 
 - Wiedergabe von Videos aus der Galerie bzw. dem Android-Dateispeicher über das **Storage Access Framework** (`content://`-URIs).
 - Es werden **keine Videos kopiert, verschoben oder gelöscht**. Die App speichert nur Lesezugriffe auf die vom Nutzer ausgewählten Dateien.
-- Eigene dunkle Compose-Oberfläche mit Video-Fläche, aktuellem Titel, Positionsanzeige und Dauer.
+- Eigene Compose-Oberfläche mit Video-Fläche, aktuellem Titel, Positionsanzeige und Dauer; **helles, dunkles oder systemgesteuertes Design**.
 - Play/Pause, vorheriges/nächstes Video, Seek-Leiste mit Zeitangaben, Lautstärkeregler und Stummschaltung.
-- Wiederholungsmodi **Alle / Eins / Aus**; Standard ist **Alle**.
+- **Wiederholungsmodi** Alle / Eins / Aus; Standard ist **Alle**.
+- **Wiederholungen pro Video:** Für jedes einzelne Video lässt sich festlegen, wie oft es gespielt wird – **1× (aus), 2×, 5×, 10×, eine eigene Zahl bis 10 oder unendlich**. Die Einstellung gilt nur für dieses Video; danach geht die Playlist normal weiter.
+- **Vollbild** und **Picture-in-Picture (PiP)**.
+- **Wiedergabegeschwindigkeit** 0,5× bis 2×.
+- **Untertitel:** eingebettete Untertitelspuren und externe `.srt`/`.vtt`/`.ass`-Dateien.
+- **Gesten im Vollbild:** Doppeltippen links/rechts springt zurück/vor; vertikales Wischen regelt Helligkeit oder Lautstärke.
+- **Shuffle** und Wiederholung für die gesamte Playlist.
 - Automatische Endlosschleife über die native Media3-Playlist – ohne doppelte Starts.
 - Fehlerbehandlung: Eine beschädigte oder nicht mehr lesbare Datei stoppt nicht die gesamte Playlist; die App springt zum nächsten funktionsfähigen Video und markiert das Problem in der Playlist.
 
-### Playlist
+### Galerie und Bibliothek
 
-- **Mehrere Videos gleichzeitig hinzufügen:** Der primäre Button öffnet die Galerie direkt im Mehrfachauswahlmodus (Android Photo Picker, ohne Speicherberechtigung). Markierte Videos werden mit einem Klick angehängt.
-- Vorhandene Playlist-Einträge bleiben dabei erhalten und behalten ihre Reihenfolge; neue Videos werden in Auswahlreihenfolge angehängt.
-- Alternativer Dateiauswahl-Weg über das Storage Access Framework für Videos, die nicht in der Galerie erscheinen.
-- Entfernen einzelner Einträge, komplette Playlist leeren (Originaldateien bleiben unberührt).
-- Reihenfolge ändern (nach oben/nach unten); die Reihenfolge wird dauerhaft gespeichert.
-- Aktuelles Video wird hervorgehoben, inklusive Nummer, Titel, Dauer und Fehlerhinweis.
-- Anzahl und Gesamtdauer der Playlist.
-- Keine künstliche Begrenzung der Anzahl.
+- **Große Vorschaubilder** aus der Gerätegalerie (`MediaStore.Video`).
+- **Große Vorschau mit Wiedergabe**, bevor Videos übernommen werden.
+- **Klare Mehrfachauswahl** mit sichtbaren Markierungen; alle ausgewählten Videos werden mit einem Klick hinzugefügt.
+- **Suche** nach Titel sowie Sortierung nach **Name, Datum, Größe und Dauer** (auf-/absteigend).
+- **Favoriten** und **zuletzt gespielt** (lokal, ohne Cloud).
+- Erkennung **fehlender bzw. verschobener Dateien** als reine Prüfung – es wird nichts automatisch gelöscht.
+- Wenn die Medienberechtigung verweigert wird, stehen der Android Photo Picker und der SAF-Dateiauswahldialog als Fallback bereit.
+
+### Playlists
+
+- **Unbegrenzt viele Playlists:** erstellen, benennen, umbenennen, löschen und wechseln.
+- Beim Start wird die zuletzt aktive Playlist wiederhergestellt; jede Playlist behält ihre eigene Wiedergabeposition, Lautstärke, Geschwindigkeit und Wiederholungseinstellung.
+- Videos zwischen Playlists verschieben; Reihenfolge innerhalb einer Playlist ändern (nach oben/nach unten), dauerhaft gespeichert.
+- Entfernen einzelner Einträge oder komplettes Leeren einer Playlist – die Originaldateien bleiben unberührt.
+- **Die letzte verbleibende Playlist kann nicht gelöscht werden**, damit die App nie ohne Ablage dasteht.
+- Aktuelles Video wird hervorgehoben, inklusive Nummer, Titel, Dauer, Dateigröße und Fehlerhinweis.
+- Anzahl und Gesamtdauer der Playlist; keine künstliche Begrenzung.
 - Vorschaubilder werden lokal aus den Videos erzeugt (Coil + VideoFrameDecoder).
 
 ### Hintergrund und Systemsteuerung
@@ -58,7 +73,7 @@ Entwickelt mit Kotlin, Jetpack Compose, Media3/ExoPlayer und Room. Keine Cloud, 
 - Lock-Screen- und Bluetooth-Mediensteuerung über die MediaSession.
 - Audio-Fokus: Unterbrechungen durch Anrufe/andere Apps werden von ExoPlayer korrekt behandelt; bei Kopfhörer-Abstecken wird pausiert.
 - `onPlaybackResumption`: Systeme können die letzte Wiedergabe über Medienknöpfe fortsetzen, ohne dass die App heimlich im Hintergrund startet.
-- Persistenz von Playlist, letztem Video, Position, Wiederholungsmodus, Lautstärke und Wiedergabezustand über App- und Geräteneustarts.
+- Persistenz von Playlists, aktivem Eintrag, individueller Position pro Video, Wiederholungsmodus, Lautstärke, Geschwindigkeit und Wiedergabezustand über App- und Geräteneustarts.
 
 ### Updates
 
@@ -82,11 +97,11 @@ Entwickelt mit Kotlin, Jetpack Compose, Media3/ExoPlayer und Room. Keine Cloud, 
 ## Installation
 
 1. Öffne die [Releases](https://github.com/Baschar2010/VideoPlayerApp/releases/latest).
-2. Lade `VideoPlayerApp-v1.0.2.apk` und die zugehörige `.sha256`-Datei herunter.
+2. Lade `VideoPlayerApp-v1.1.0.apk` und die zugehörige `.sha256`-Datei herunter.
 3. Prüfe optional die Prüfsumme (Windows PowerShell):
 
    ```powershell
-   Get-FileHash .\VideoPlayerApp-v1.0.2.apk -Algorithm SHA256
+   Get-FileHash .\VideoPlayerApp-v1.1.0.apk -Algorithm SHA256
    ```
 
    Sie muss mit dem Inhalt der `.sha256`-Datei übereinstimmen.
@@ -126,7 +141,8 @@ Kurzfassung:
 - Deine Videos und Wiedergabedaten bleiben auf dem Gerät.
 - Die App hat **keine** Internetfunktion außer der Update-Prüfung bei `api.github.com` und dem Download einer vom Nutzer bestätigten offiziellen Update-APK von GitHub.
 - Kein Konto, keine Anmeldung, keine Werbung, kein Tracking, keine Analyse, kein Verkauf von Daten.
-- Der Dateiauswahldialog erteilt nur Lesezugriff auf die ausgewählten Dateien. Es wird keine allgemeine Speicher- oder Medienberechtigung angefordert.
+- Der integrierten Galerie wird auf Android 13+ **nur lesend** Zugriff auf Videos (`READ_MEDIA_VIDEO`, auf Android ≤12 `READ_EXTERNAL_STORAGE`) gewährt, und nur wenn du sie öffnest. Wird die Berechtigung verweigert, funktionieren Photo Picker und Dateiauswahl weiterhin ohne diese Berechtigung.
+- Der Dateiauswahldialog erteilt nur Lesezugriff auf die ausgewählten Dateien. Es wird keine allgemeine Schreib- oder Medienvollberechtigung angefordert.
 - Beim Deinstallieren werden die lokalen App-Daten von Android entfernt.
 
 Vollständige Informationen inklusive DSGVO-Grundlagen, Berechtigungstabelle und Betroffenenrechten: [PRIVACY.md](PRIVACY.md).
@@ -158,16 +174,16 @@ Details und Meldeweg für Sicherheitslücken: [SECURITY.md](SECURITY.md).
 
 ### Release-Format für Maintainer
 
-Release-Tag: `v1.0.2` (muss zur APK-`versionName` passen). Release-Text enthält:
+Release-Tag: `v1.1.0` (muss zur APK-`versionName` passen). Release-Text enthält:
 
 ```text
-SHA256: c62fca877acb087bb5b89890c13aa1360a5cb66b97a66bbc04a8fa906b1d9b24
+SHA256: 95733b2d11c3cdb4878c0e8e2c8822aac4c16fe84a07ea5335ec49ea46d5a9be
 
 ## Änderungen
 - ...
 ```
 
-Zusätzlich wird `VideoPlayerApp-v1.0.2.apk.sha256` als Asset hochgeladen. Für kritische Sicherheitsupdates wird `[SECURITY]` oder `[CRITICAL]` in den Titel/Text geschrieben.
+Zusätzlich wird `VideoPlayerApp-v1.1.0.apk.sha256` als Asset hochgeladen. Für kritische Sicherheitsupdates wird `[SECURITY]` oder `[CRITICAL]` in den Titel/Text geschrieben.
 
 ---
 
@@ -191,7 +207,7 @@ app/src/main/java/com/baschar/videoplayer/
 - **SharedPreferences** speichern den flüchtigen Wiedergabezustand und den Update-Status.
 - **Kleine, reine Regeln** (z. B. `PlaybackRules`, `UpdatePromptPolicy`, `AppVersion`) sind ohne Android-Abhängigkeiten testbar.
 - **Fehler dürfen die App nicht abstürzen lassen:** Netzwerk-, Datei- und Playerfehler werden in verständliche Meldungen übersetzt.
-- **Migrationen statt Datenverlust:** Die Datenbank hat aktuell Version 1 und exportiert ihr Schema. Künftige Versionen müssen explizite `Migration`-Objekte ergänzen; `fallbackToDestructiveMigration` ist bewusst nicht aktiv.
+- **Migrationen statt Datenverlust:** Die Datenbank hat Version 2 und exportiert ihr Schema. Die Migration 1→2 überführt die alte Einzel-Playlist verlustfrei in eine benannte Playlist und ergänzt die neuen Spalten. Künftige Versionen müssen explizite `Migration`-Objekte ergänzen; `fallbackToDestructiveMigration` ist bewusst nicht aktiv.
 
 Ausführlicher: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -243,15 +259,15 @@ Ergebnis: `app/build/outputs/apk/release/app-release.apk`.
 
 Aktueller Stand (automatisiert, JVM/Robolectric):
 
-- **45 von 45 Tests bestanden** (`testDebugUnitTest`)
+- **69 von 69 Tests bestanden** (`testDebugUnitTest`)
 - **Debug- und Release-Build erfolgreich** (`assembleDebug`, `assembleRelease`, inklusive R8/ProGuard und Ressourcen-Shrinking)
 - **Release-APK signiert und verifiziert** (APK Signature Scheme v1, v2 und v3)
-- APK-Größe: 3.648.997 Bytes
-- SHA-256: `c62fca877acb087bb5b89890c13aa1360a5cb66b97a66bbc04a8fa906b1d9b24`
+- APK-Größe: 3.875.771 Bytes
+- SHA-256: `95733b2d11c3cdb4878c0e8e2c8822aac4c16fe84a07ea5335ec49ea46d5a9be`
 
-Abgedeckt: Versionsvergleich, Update-Erinnerungslogik, GitHub-URL-Validierung, Prüfsummen-Parsing, Release-JSON, Wiederholungs-/Navigationsregeln, Fehler-Skip-Regeln, Formatierungen, Room-Playlist (hinzufügen, Duplikate, Reihenfolge, Verschieben, Entfernen, Fehlerflags, Anhängen einer zweiten Mehrfachauswahl ohne Überschreiben), Persistenz des Wiedergabezustands.
+Abgedeckt: Versionsvergleich, Update-Erinnerungslogik, GitHub-URL-Validierung, Prüfsummen-Parsing, Release-JSON, Wiederholungs-/Navigationsregeln, **Wiederholungsanzahl pro Video (aus/2×/5×/10×/eigene Zahl/unendlich)**, Fehler-Skip-Regeln, Formatierungen, **Bibliothekssuche und -sortierung**, Room-Playlists (mehrere Playlists, Duplikate pro Playlist, Reihenfolge, Verschieben innerhalb und zwischen Playlists), **Migration einer echten 1.0.x-Datenbank auf Version 2**, individuelle Wiedergabeposition und **pro Playlist getrennte Wiedergabezustände**.
 
-**Nicht auf echter Hardware getestet:** Hintergrundwiedergabe bei Bildschirmsperre, Bluetooth-Tasten, Anruf-Unterbrechung, Benachrichtigungssteuerung, Update-Download/-Installation, verschiedene Android-Versionen und Gerätehersteller. Das ist keine Behauptung, dass diese Funktionen fehlerfrei seien – die Media3-/Android-APIs sind implementiert, aber der Praxistest steht aus.
+**Nicht auf echter Hardware getestet:** Hintergrundwiedergabe bei Bildschirmsperre, Bluetooth-Tasten, Anruf-Unterbrechung, Benachrichtigungssteuerung, Update-Download/-Installation, verschiedene Android-Versionen und Gerätehersteller sowie die neuen Funktionen **Galerie-Vorschau, PiP, Vollbild-Gesten, Untertitel und die Wiederholungsanzahl pro Video**. Das ist keine Behauptung, dass diese Funktionen fehlerfrei seien – die Android-/Media3-APIs sind implementiert, aber der Praxistest steht aus.
 
 Vollständige Testmatrix und manuelle Checkliste: [docs/TESTING.md](docs/TESTING.md).
 
@@ -263,12 +279,13 @@ Vollständige Testmatrix und manuelle Checkliste: [docs/TESTING.md](docs/TESTING
 - **Kein echter Gerätetest** in dieser Umgebung (siehe oben).
 - **Update-Ende-zu-Ende-Test** ist erst mit einem neueren Release als der installierten Version möglich. Die Logik ist unit-getestet, der Installationsdialog auf Hardware nicht.
 - **Debug- und Release-Signatur sind nicht austauschbar.** Ein Wechsel erfordert eine Neuinstallation.
-- **Kein Vollbild-/PiP-Modus, keine Untertitel-/Audiospur-Auswahl, keine Ordnerüberswachung, keine Suche** in Version 1.0.2. Diese Funktionen können modular in Phase 2 ergänzt werden.
+- **Kein Vollbild-/PiP-, Untertitel- oder Galerie-Test auf Hardware** in dieser Umgebung. Die Funktionen sind implementiert und kompilieren, der Praxistest steht aus.
+- **Wiederholungsanzahl pro Video** ist per Unit-Test und Datenbanktest abgesichert, aber nicht auf einem Gerät mit echten Automatik-Übergängen verifiziert.
 - **Thumbnails** hängen vom Dokumentanbieter und Codec ab; bei exotischen Formaten kann das Vorschaubild fehlen, die Wiedergabe aber funktionieren.
 - **Keine garantierte Wiedergabe jedes Codecs:** ExoPlayer nutzt die Codecs des Geräts. Nicht unterstützte Formate werden verständlich gemeldet und übersprungen.
 - **Update-Prüfung benötigt Internet.** Ohne Netz bleibt die App vollständig nutzbar; die Prüfung wird später wiederholt.
 - **Kein Boot-Autostart der Wiedergabe** und keine Timer-Funktion.
-- **Datenbank-Schema v1:** Es existieren noch keine Migrationen, weil es noch keine älteren Versionen gibt. Der Mechanismus ist vorbereitet und dokumentiert.
+- **Datenbank-Schema v2:** Die Migration von v1 (1.0.x) ist automatisiert getestet. Es gibt keinen Rückschritt auf eine ältere App-Version mit v1-Datenbank.
 
 ---
 
@@ -276,7 +293,7 @@ Vollständige Testmatrix und manuelle Checkliste: [docs/TESTING.md](docs/TESTING
 
 **Phase 1 – vollständiger Player (abgeschlossen):** Wiedergabe, Playlist, Endlosschleife, Hintergrunddienst, Persistenz, Update-System, Rechtstexte, Release.
 
-**Phase 2 – weitere Funktionen (offen, nach Nutzerwunsch):** z. B. Vollbild/PiP, Untertitel, Audiospuren, Suche, Sortierung, Wiedergabegeschwindigkeit, Android-Auto-Überlegungen. Jede Funktion wird einzeln aktiviert, getestet und dokumentiert.
+**Phase 2 – weitere Funktionen (in 1.1.0 umgesetzt):** Galerie-Vorschau, mehrere Playlists, Wiederholungsanzahl pro Video, Vollbild/PiP, Untertitel, Suche/Sortierung, Favoriten/zuletzt gespielt, Wiedergabegeschwindigkeit, Shuffle sowie Helligkeits-/Lautstärkegesten. Jede Funktion wurde einzeln implementiert, getestet (automatisiert) und dokumentiert; Hardwaretests stehen aus.
 
 **Phase 3 – zusätzliche Kompatibilität (offen):** Eine separate Legacy-App für Android 3.x/4.x wäre technisch möglich, aber ein eigener Codebase-Zweig mit Views, älterem Player und ohne Compose/MediaSessionService. Siehe [docs/LEGACY_ANDROID.md](docs/LEGACY_ANDROID.md).
 

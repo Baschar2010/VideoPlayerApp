@@ -2,7 +2,9 @@ package com.baschar.videoplayer.playback
 
 import androidx.media3.common.Player
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlaybackRulesTest {
@@ -46,6 +48,34 @@ class PlaybackRulesTest {
         assertNull(PlaybackRules.adjacentIndex(5, 0, false, Player.REPEAT_MODE_ALL))
         assertEquals(0, PlaybackRules.adjacentIndex(99, 3, true, Player.REPEAT_MODE_ALL))
         assertEquals(1, PlaybackRules.adjacentIndex(-5, 3, true, Player.REPEAT_MODE_ALL))
+    }
+
+    @Test
+    fun perVideoRepeat_playsOnceWhenConfiguredAsOne() {
+        // 1 = play once; after the first completion nothing repeats.
+        assertFalse(PlaybackRules.shouldRepeatVideo(1, 1))
+        assertFalse(PlaybackRules.shouldRepeatVideo(1, 2))
+        // Invalid/negative values behave like "once" instead of looping forever.
+        assertFalse(PlaybackRules.shouldRepeatVideo(-1, 1))
+    }
+
+    @Test
+    fun perVideoRepeat_repeatsUntilConfiguredCountIsReached() {
+        assertTrue(PlaybackRules.shouldRepeatVideo(2, 1))
+        assertFalse(PlaybackRules.shouldRepeatVideo(2, 2))
+
+        assertTrue(PlaybackRules.shouldRepeatVideo(5, 1))
+        assertTrue(PlaybackRules.shouldRepeatVideo(5, 4))
+        assertFalse(PlaybackRules.shouldRepeatVideo(5, 5))
+
+        assertTrue(PlaybackRules.shouldRepeatVideo(10, 9))
+        assertFalse(PlaybackRules.shouldRepeatVideo(10, 10))
+    }
+
+    @Test
+    fun perVideoRepeat_zeroMeansInfinite() {
+        assertTrue(PlaybackRules.shouldRepeatVideo(0, 1))
+        assertTrue(PlaybackRules.shouldRepeatVideo(0, 100))
     }
 
     @Test

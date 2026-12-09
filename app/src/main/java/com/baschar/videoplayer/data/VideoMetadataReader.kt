@@ -9,14 +9,17 @@ import android.provider.OpenableColumns
 data class VideoMetadata(
     val title: String,
     val durationMs: Long,
+    val sizeBytes: Long = 0L,
 )
 
 object VideoMetadataReader {
 
     fun read(context: Context, uri: Uri): VideoMetadata {
-        val title = queryDisplayName(context, uri)
+        val columns = queryOpenableColumns(context, uri)
+        val title = columns.first
             ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
             ?: "Video"
+        val sizeBytes = columns.second
 
         var durationMs = 0L
         val retriever = MediaMetadataRetriever()
@@ -34,22 +37,24 @@ object VideoMetadataReader {
             runCatching { retriever.release() }
         }
 
-        return VideoMetadata(title = title, durationMs = durationMs)
+        return VideoMetadata(title = title, durationMs = durationMs, sizeBytes = sizeBytes)
     }
 
-    private fun queryDisplayName(context: Context, uri: Uri): String? = runCatching {
+    private fun queryOpenableColumns(context: Context, uri: Uri): Pair<String?, Long> = runCatching {
         context.contentResolver.query(
             uri,
-            arrayOf(OpenableColumns.DISPLAY_NAME),
+            arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
             null,
             null,
             null,
         )?.use { cursor ->
             if (cursor.moveToFirst()) {
-                cursor.getString(0)?.takeIf { it.isNotBlank() }
+                val name = cursor.getString(0)?.takeIf { it.isNotBlank() }
+                val size = if (!cursor.isNull(1)) cursor.getLong(1).coerceAtLeast(0L) else 0L
+                name to size
             } else {
-                null
+                null to 0L
             }
-        }
-    }.getOrNull()
+        } ?: (null to 0L)
+    }.getOrDefault(null to 0L)
 }

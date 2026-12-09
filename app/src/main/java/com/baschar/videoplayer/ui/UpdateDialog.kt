@@ -1,5 +1,7 @@
 package com.baschar.videoplayer.ui
 
+import com.baschar.videoplayer.ui.theme.AppTheme
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -40,14 +42,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import com.baschar.videoplayer.ui.theme.OutlineSoft
-import com.baschar.videoplayer.ui.theme.Red
-import com.baschar.videoplayer.ui.theme.SurfaceHigh
-import com.baschar.videoplayer.ui.theme.SurfaceHighest
-import com.baschar.videoplayer.ui.theme.Teal
-import com.baschar.videoplayer.ui.theme.TextMuted
-import com.baschar.videoplayer.ui.theme.TextPrimary
-import com.baschar.videoplayer.ui.theme.TextSecondary
 import com.baschar.videoplayer.update.ReleaseInfo
 
 /**
@@ -73,7 +67,7 @@ fun UpdateDialog(
                 .fillMaxWidth()
                 .widthIn(max = 540.dp),
             shape = RoundedCornerShape(26.dp),
-            color = SurfaceHigh,
+            color = AppTheme.colors.surfaceHigh,
             tonalElevation = 6.dp,
         ) {
             Column(modifier = Modifier.padding(22.dp)) {
@@ -81,7 +75,7 @@ fun UpdateDialog(
                     Icon(
                         imageVector = Icons.Filled.SystemUpdate,
                         contentDescription = null,
-                        tint = Teal,
+                        tint = AppTheme.colors.teal,
                         modifier = Modifier.size(28.dp),
                     )
                     Spacer(Modifier.width(10.dp))
@@ -89,13 +83,13 @@ fun UpdateDialog(
                         Text(
                             text = "Ein neues Update ist verfügbar!",
                             style = MaterialTheme.typography.titleLarge,
-                            color = TextPrimary,
+                            color = AppTheme.colors.textPrimary,
                         )
                         Text(
                             text = release.name.takeIf { it.isNotBlank() && it != release.tag }
                                 ?: "VideoPlayer",
                             style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary,
+                            color = AppTheme.colors.textSecondary,
                         )
                     }
                 }
@@ -115,7 +109,7 @@ fun UpdateDialog(
                             Icon(
                                 imageVector = Icons.Filled.WarningAmber,
                                 contentDescription = null,
-                                tint = Red,
+                                tint = AppTheme.colors.red,
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(Modifier.width(8.dp))
@@ -123,7 +117,7 @@ fun UpdateDialog(
                                 text = "Wichtiges Sicherheitsupdate – die Installation wird " +
                                     "empfohlen.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = TextPrimary,
+                                color = AppTheme.colors.textPrimary,
                             )
                         }
                     }
@@ -140,19 +134,19 @@ fun UpdateDialog(
                 Text(
                     text = "Änderungen",
                     style = MaterialTheme.typography.labelMedium,
-                    color = TextMuted,
+                    color = AppTheme.colors.textMuted,
                     fontWeight = FontWeight.Bold,
                 )
                 Spacer(Modifier.height(5.dp))
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = SurfaceHighest),
-                    border = BorderStroke(1.dp, OutlineSoft),
+                    colors = CardDefaults.cardColors(containerColor = AppTheme.colors.surfaceHighest),
+                    border = BorderStroke(1.dp, AppTheme.colors.outlineSoft),
                     shape = RoundedCornerShape(12.dp),
                 ) {
                     Text(
                         text = displayNotes(release.notes),
                         style = MaterialTheme.typography.bodySmall,
-                        color = TextPrimary.copy(alpha = 0.9f),
+                        color = AppTheme.colors.textPrimary.copy(alpha = 0.9f),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = 170.dp)
@@ -174,14 +168,14 @@ fun UpdateDialog(
                             LinearProgressIndicator(
                                 progress = { percent / 100f },
                                 modifier = Modifier.fillMaxWidth(),
-                                color = Teal,
-                                trackColor = SurfaceHighest,
+                                color = AppTheme.colors.teal,
+                                trackColor = AppTheme.colors.surfaceHighest,
                             )
                         } else {
                             LinearProgressIndicator(
                                 modifier = Modifier.fillMaxWidth(),
-                                color = Teal,
-                                trackColor = SurfaceHighest,
+                                color = AppTheme.colors.teal,
+                                trackColor = AppTheme.colors.surfaceHighest,
                             )
                         }
                     }
@@ -197,7 +191,7 @@ fun UpdateDialog(
                             Icon(
                                 imageVector = Icons.Filled.CheckCircle,
                                 contentDescription = null,
-                                tint = Teal,
+                                tint = AppTheme.colors.teal,
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(Modifier.width(8.dp))
@@ -205,7 +199,7 @@ fun UpdateDialog(
                                 text = "APK ${download.version} geprüft. Android zeigt beim " +
                                     "Installieren eine Bestätigung.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = TextSecondary,
+                                color = AppTheme.colors.textSecondary,
                             )
                         }
                     }
@@ -216,14 +210,14 @@ fun UpdateDialog(
                             Icon(
                                 imageVector = Icons.Filled.ErrorOutline,
                                 contentDescription = null,
-                                tint = Red,
+                                tint = AppTheme.colors.red,
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = download.message,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Red,
+                                color = AppTheme.colors.red,
                             )
                         }
                     }
@@ -289,7 +283,7 @@ fun UpdateDialog(
                     Icon(
                         imageVector = Icons.Filled.Security,
                         contentDescription = null,
-                        tint = TextMuted,
+                        tint = AppTheme.colors.textMuted,
                         modifier = Modifier.size(14.dp),
                     )
                     Spacer(Modifier.width(6.dp))
@@ -297,7 +291,7 @@ fun UpdateDialog(
                         text = "Nur von github.com/Baschar2010/VideoPlayerApp · SHA-256- und " +
                             "Signaturprüfung vor der Installation",
                         style = MaterialTheme.typography.labelSmall,
-                        color = TextMuted,
+                        color = AppTheme.colors.textMuted,
                     )
                 }
             }
@@ -312,8 +306,8 @@ private fun VersionComparisonCard(
     publishedAtMillis: Long?,
 ) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = SurfaceHighest),
-        border = BorderStroke(1.dp, OutlineSoft),
+        colors = CardDefaults.cardColors(containerColor = AppTheme.colors.surfaceHighest),
+        border = BorderStroke(1.dp, AppTheme.colors.outlineSoft),
         shape = RoundedCornerShape(14.dp),
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
@@ -324,18 +318,18 @@ private fun VersionComparisonCard(
                 VersionBlock(
                     label = "Installiert",
                     version = installedVersion,
-                    color = TextSecondary,
+                    color = AppTheme.colors.textSecondary,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
                     text = "→",
                     style = MaterialTheme.typography.titleLarge,
-                    color = TextMuted,
+                    color = AppTheme.colors.textMuted,
                 )
                 VersionBlock(
                     label = "Neu",
                     version = newVersion,
-                    color = Teal,
+                    color = AppTheme.colors.teal,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -343,7 +337,7 @@ private fun VersionComparisonCard(
             Text(
                 text = "Veröffentlicht am ${formatDate(publishedAtMillis)}",
                 style = MaterialTheme.typography.labelSmall,
-                color = TextMuted,
+                color = AppTheme.colors.textMuted,
             )
         }
     }
@@ -360,7 +354,7 @@ private fun VersionBlock(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = TextMuted,
+            color = AppTheme.colors.textMuted,
         )
         Text(
             text = version,
@@ -377,13 +371,13 @@ private fun UpdateProgress(title: String) {
         CircularProgressIndicator(
             modifier = Modifier.size(16.dp),
             strokeWidth = 2.dp,
-            color = Teal,
+            color = AppTheme.colors.teal,
         )
         Spacer(Modifier.width(8.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.bodySmall,
-            color = TextSecondary,
+            color = AppTheme.colors.textSecondary,
         )
     }
 }

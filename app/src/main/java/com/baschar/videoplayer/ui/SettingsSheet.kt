@@ -1,5 +1,8 @@
 package com.baschar.videoplayer.ui
 
+import com.baschar.videoplayer.ui.theme.AppTheme
+import com.baschar.videoplayer.ui.theme.ThemeMode
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +35,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -53,22 +57,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import com.baschar.videoplayer.ui.theme.Amber
-import com.baschar.videoplayer.ui.theme.Ink
-import com.baschar.videoplayer.ui.theme.OutlineSoft
-import com.baschar.videoplayer.ui.theme.Red
-import com.baschar.videoplayer.ui.theme.SurfaceHigh
-import com.baschar.videoplayer.ui.theme.SurfaceHighest
-import com.baschar.videoplayer.ui.theme.SurfaceLow
-import com.baschar.videoplayer.ui.theme.Teal
-import com.baschar.videoplayer.ui.theme.TextMuted
-import com.baschar.videoplayer.ui.theme.TextPrimary
-import com.baschar.videoplayer.ui.theme.TextSecondary
 
 @Composable
 fun SettingsSheet(
     updateState: UpdateUiState,
     lastCheckLabel: String?,
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit,
     onDismiss: () -> Unit,
     onToggleAutoCheck: (Boolean) -> Unit,
     onCheckNow: () -> Unit,
@@ -82,8 +77,8 @@ fun SettingsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = SurfaceLow,
-        contentColor = TextPrimary,
+        containerColor = AppTheme.colors.surfaceLow,
+        contentColor = AppTheme.colors.textPrimary,
     ) {
         Column(
             modifier = Modifier
@@ -96,20 +91,20 @@ fun SettingsSheet(
             Text(
                 text = "Einstellungen",
                 style = MaterialTheme.typography.headlineSmall,
-                color = TextPrimary,
+                color = AppTheme.colors.textPrimary,
             )
             Spacer(Modifier.height(4.dp))
             Text(
                 text = "Version ${updateState.installedVersion} · Open Source · MIT",
                 style = MaterialTheme.typography.bodySmall,
-                color = TextSecondary,
+                color = AppTheme.colors.textSecondary,
             )
 
             Spacer(Modifier.height(20.dp))
             SectionLabel("Updates")
             Card(
-                colors = CardDefaults.cardColors(containerColor = SurfaceHigh),
-                border = BorderStroke(1.dp, OutlineSoft),
+                colors = CardDefaults.cardColors(containerColor = AppTheme.colors.surfaceHigh),
+                border = BorderStroke(1.dp, AppTheme.colors.outlineSoft),
                 shape = RoundedCornerShape(18.dp),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -121,12 +116,12 @@ fun SettingsSheet(
                             Text(
                                 text = "Automatisch nach Updates suchen",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = TextPrimary,
+                                color = AppTheme.colors.textPrimary,
                             )
                             Text(
                                 text = "Täglich höchstens einmal, nur über GitHub.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = TextSecondary,
+                                color = AppTheme.colors.textSecondary,
                             )
                         }
                         Switch(
@@ -140,14 +135,14 @@ fun SettingsSheet(
                         text = lastCheckLabel?.let { "Zuletzt geprüft: $it" }
                             ?: "Noch nicht geprüft.",
                         style = MaterialTheme.typography.labelSmall,
-                        color = TextMuted,
+                        color = AppTheme.colors.textMuted,
                     )
                     if (updateState.lastError != null) {
                         Spacer(Modifier.height(5.dp))
                         Text(
                             text = updateState.lastError,
                             style = MaterialTheme.typography.bodySmall,
-                            color = Amber,
+                            color = AppTheme.colors.amber,
                         )
                     }
 
@@ -161,7 +156,7 @@ fun SettingsSheet(
                             CircularProgressIndicator(
                                 modifier = Modifier.size(16.dp),
                                 strokeWidth = 2.dp,
-                                color = Ink,
+                                color = AppTheme.colors.onTeal,
                             )
                             Spacer(Modifier.width(8.dp))
                         }
@@ -184,25 +179,25 @@ fun SettingsSheet(
                                 Icon(
                                     imageVector = Icons.Filled.SystemUpdate,
                                     contentDescription = null,
-                                    tint = Teal,
+                                    tint = AppTheme.colors.teal,
                                 )
                                 Spacer(Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = "Update ${updateState.release.version} verfügbar",
                                         style = MaterialTheme.typography.titleSmall,
-                                        color = TextPrimary,
+                                        color = AppTheme.colors.textPrimary,
                                     )
                                     Text(
                                         text = "Installiert: ${updateState.installedVersion}",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = TextSecondary,
+                                        color = AppTheme.colors.textSecondary,
                                     )
                                 }
                                 Icon(
                                     imageVector = Icons.Filled.ChevronRight,
                                     contentDescription = null,
-                                    tint = TextSecondary,
+                                    tint = AppTheme.colors.textSecondary,
                                 )
                             }
                         }
@@ -215,16 +210,55 @@ fun SettingsSheet(
                             "Installation per SHA-256 und App-Signatur geprüft. Es gibt keine " +
                             "stille Installation.",
                         style = MaterialTheme.typography.labelSmall,
-                        color = TextMuted,
+                        color = AppTheme.colors.textMuted,
                     )
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
+            SectionLabel("Darstellung")
+            Card(
+                colors = CardDefaults.cardColors(containerColor = AppTheme.colors.surfaceHigh),
+                border = BorderStroke(1.dp, AppTheme.colors.outlineSoft),
+                shape = RoundedCornerShape(18.dp),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "Erscheinungsbild",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = AppTheme.colors.textPrimary,
+                    )
+                    Text(
+                        text = "Die Auswahl wird lokal gespeichert.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AppTheme.colors.textSecondary,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = themeMode == ThemeMode.SYSTEM,
+                            onClick = { onThemeModeChange(ThemeMode.SYSTEM) },
+                            label = { Text("System") },
+                        )
+                        FilterChip(
+                            selected = themeMode == ThemeMode.LIGHT,
+                            onClick = { onThemeModeChange(ThemeMode.LIGHT) },
+                            label = { Text("Hell") },
+                        )
+                        FilterChip(
+                            selected = themeMode == ThemeMode.DARK,
+                            onClick = { onThemeModeChange(ThemeMode.DARK) },
+                            label = { Text("Dunkel") },
+                        )
+                    }
                 }
             }
 
             Spacer(Modifier.height(20.dp))
             SectionLabel("Rechtliches & Über")
             Card(
-                colors = CardDefaults.cardColors(containerColor = SurfaceHigh),
-                border = BorderStroke(1.dp, OutlineSoft),
+                colors = CardDefaults.cardColors(containerColor = AppTheme.colors.surfaceHigh),
+                border = BorderStroke(1.dp, AppTheme.colors.outlineSoft),
                 shape = RoundedCornerShape(18.dp),
             ) {
                 Column {
@@ -234,21 +268,21 @@ fun SettingsSheet(
                         subtitle = "Was gespeichert wird und was nicht",
                         onClick = onShowPrivacy,
                     )
-                    HorizontalDivider(color = OutlineSoft)
+                    HorizontalDivider(color = AppTheme.colors.outlineSoft)
                     SettingsRow(
                         icon = Icons.Filled.Gavel,
                         title = "Open-Source-Lizenzen",
                         subtitle = "MIT, Apache 2.0 und weitere",
                         onClick = onShowLicenses,
                     )
-                    HorizontalDivider(color = OutlineSoft)
+                    HorizontalDivider(color = AppTheme.colors.outlineSoft)
                     SettingsRow(
                         icon = Icons.Filled.Info,
                         title = "Über die App",
                         subtitle = "Version, Herkunft, Projekt",
                         onClick = onShowAbout,
                     )
-                    HorizontalDivider(color = OutlineSoft)
+                    HorizontalDivider(color = AppTheme.colors.outlineSoft)
                     SettingsRow(
                         icon = Icons.AutoMirrored.Filled.OpenInNew,
                         title = "GitHub-Projekt öffnen",
@@ -260,8 +294,8 @@ fun SettingsSheet(
 
             Spacer(Modifier.height(16.dp))
             Card(
-                colors = CardDefaults.cardColors(containerColor = SurfaceHighest),
-                border = BorderStroke(1.dp, OutlineSoft),
+                colors = CardDefaults.cardColors(containerColor = AppTheme.colors.surfaceHighest),
+                border = BorderStroke(1.dp, AppTheme.colors.outlineSoft),
                 shape = RoundedCornerShape(16.dp),
             ) {
                 Row(
@@ -271,7 +305,7 @@ fun SettingsSheet(
                     Icon(
                         imageVector = Icons.Filled.CheckCircle,
                         contentDescription = null,
-                        tint = Teal,
+                        tint = AppTheme.colors.teal,
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.width(10.dp))
@@ -279,13 +313,13 @@ fun SettingsSheet(
                         Text(
                             text = "Keine Werbung, kein Konto, keine Cloud",
                             style = MaterialTheme.typography.titleSmall,
-                            color = TextPrimary,
+                            color = AppTheme.colors.textPrimary,
                         )
                         Text(
                             text = "Deine Videos und Wiedergabedaten verlassen das Gerät nicht. " +
                                 "Die Update-Prüfung ist die einzige Verbindung ins Internet.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary,
+                            color = AppTheme.colors.textSecondary,
                         )
                     }
                 }
@@ -299,7 +333,7 @@ private fun SectionLabel(text: String) {
     Text(
         text = text.uppercase(),
         style = MaterialTheme.typography.labelMedium,
-        color = TextMuted,
+        color = AppTheme.colors.textMuted,
         fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
     )
@@ -322,7 +356,7 @@ private fun SettingsRow(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = TextSecondary,
+            tint = AppTheme.colors.textSecondary,
             modifier = Modifier.size(20.dp),
         )
         Spacer(Modifier.width(14.dp))
@@ -330,12 +364,12 @@ private fun SettingsRow(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
-                color = TextPrimary,
+                color = AppTheme.colors.textPrimary,
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = TextMuted,
+                color = AppTheme.colors.textMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -343,7 +377,7 @@ private fun SettingsRow(
         Icon(
             imageVector = Icons.Filled.ChevronRight,
             contentDescription = null,
-            tint = TextMuted,
+            tint = AppTheme.colors.textMuted,
             modifier = Modifier.size(20.dp),
         )
     }
@@ -360,7 +394,7 @@ fun LegalDialog(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(26.dp),
-            color = SurfaceHigh,
+            color = AppTheme.colors.surfaceHigh,
             tonalElevation = 6.dp,
         ) {
             Column(modifier = Modifier.padding(22.dp)) {
@@ -368,20 +402,20 @@ fun LegalDialog(
                     Icon(
                         imageVector = Icons.Filled.Description,
                         contentDescription = null,
-                        tint = Teal,
+                        tint = AppTheme.colors.teal,
                     )
                     Spacer(Modifier.width(10.dp))
                     Text(
                         text = title,
                         style = MaterialTheme.typography.headlineSmall,
-                        color = TextPrimary,
+                        color = AppTheme.colors.textPrimary,
                     )
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = intro,
                     style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary,
+                    color = AppTheme.colors.textSecondary,
                 )
                 Spacer(Modifier.height(14.dp))
                 LazyColumn(
@@ -393,13 +427,13 @@ fun LegalDialog(
                             Text(
                                 text = section.heading,
                                 style = MaterialTheme.typography.titleSmall,
-                                color = Teal,
+                                color = AppTheme.colors.teal,
                             )
                             Spacer(Modifier.height(3.dp))
                             Text(
                                 text = section.body,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = TextPrimary.copy(alpha = 0.9f),
+                                color = AppTheme.colors.textPrimary.copy(alpha = 0.9f),
                             )
                         }
                     }
@@ -410,7 +444,7 @@ fun LegalDialog(
                     horizontalArrangement = Arrangement.End,
                 ) {
                     TextButton(onClick = onDismiss) {
-                        Text("Schließen", color = Teal, fontWeight = FontWeight.Bold)
+                        Text("Schließen", color = AppTheme.colors.teal, fontWeight = FontWeight.Bold)
                     }
                 }
             }

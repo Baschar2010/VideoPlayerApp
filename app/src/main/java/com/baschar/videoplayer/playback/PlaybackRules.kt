@@ -45,6 +45,19 @@ object PlaybackRules {
     }
 
     /**
+     * Per-video repeat decision after one play has just completed.
+     *
+     * @param configuredPlayCount 0 = repeat forever, 1 = play once, n = play n times.
+     * @param completedPlays how often this video has already completed in this session.
+     * @return true when the player should restart the same video instead of moving on.
+     */
+    fun shouldRepeatVideo(configuredPlayCount: Int, completedPlays: Int): Boolean {
+        if (configuredPlayCount == 0) return true
+        if (configuredPlayCount <= 1) return false
+        return completedPlays < configuredPlayCount
+    }
+
+    /**
      * The next item after a playback error. Already-failed items are skipped so a playlist with
      * one damaged file keeps playing; if everything failed, null is returned and playback pauses.
      */

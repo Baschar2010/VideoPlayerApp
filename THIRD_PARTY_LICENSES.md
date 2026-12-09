@@ -1,10 +1,10 @@
 # Drittanbieter-Lizenzen / Third-Party Licenses
 
-**VideoPlayerApp 1.0.2** · Stand: 6. Dezember 2026
+**VideoPlayerApp 1.1.0** · Stand: 9. Dezember 2026
 
 Diese App steht selbst unter der [MIT-Lizenz](LICENSE). Sie nutzt die folgenden Open-Source-Bibliotheken. Die jeweiligen Lizenzen gelten zusätzlich und bleiben unberührt.
 
-> Die Versionsnummern entsprechen dem Stand von Version 1.0.2. Bei Aktualisierungen können sich Versionen ändern; die Lizenzfamilie bleibt in der Regel gleich. Maßgeblich sind die Lizenzdateien der jeweiligen Artefakte.
+> Die Versionsnummern entsprechen dem Stand von Version 1.1.0. Bei Aktualisierungen können sich Versionen ändern; die Lizenzfamilie bleibt in der Regel gleich. Maßgeblich sind die Lizenzdateien der jeweiligen Artefakte.
 
 ---
 
