@@ -17,6 +17,9 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlists WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): PlaylistEntity?
 
+    @Query("SELECT * FROM playlists WHERE name = :name LIMIT 1")
+    suspend fun getByName(name: String): PlaylistEntity?
+
     @Query("SELECT * FROM playlists ORDER BY sortOrder ASC, id ASC LIMIT 1")
     suspend fun getFirst(): PlaylistEntity?
 

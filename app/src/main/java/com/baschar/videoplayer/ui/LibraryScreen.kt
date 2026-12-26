@@ -90,6 +90,7 @@ import com.baschar.videoplayer.data.LibraryPrefs
 import com.baschar.videoplayer.data.LibrarySortMode
 import com.baschar.videoplayer.data.LibraryVideo
 import com.baschar.videoplayer.data.MediaStoreVideoSource
+import com.baschar.videoplayer.data.PlaylistEntity
 import com.baschar.videoplayer.data.filterAndSort
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -103,8 +104,11 @@ fun LibraryScreen(
     existingUris: Set<String>,
     favorites: Set<String>,
     recent: List<LibraryPrefs.RecentItem>,
+    playlists: List<PlaylistEntity>,
+    activePlaylistId: Long,
     onToggleFavorite: (String) -> Unit,
     onAdd: (List<Uri>) -> Unit,
+    onAddToPlaylist: (Long, List<Uri>) -> Unit,
     onOpenSystemGallery: () -> Unit,
     onOpenFiles: () -> Unit,
     onClose: () -> Unit,
@@ -353,9 +357,16 @@ fun LibraryScreen(
                     if (selection.isNotEmpty()) {
                         SelectionBar(
                             count = selection.size,
+                            playlists = playlists,
+                            activePlaylistId = activePlaylistId,
                             onClear = { selection.clear() },
                             onAdd = {
                                 onAdd(selection.values.map { it.uri })
+                                selection.clear()
+                                onClose()
+                            },
+                            onAddToPlaylist = { targetId ->
+                                onAddToPlaylist(targetId, selection.values.map { it.uri })
                                 selection.clear()
                                 onClose()
                             },
@@ -685,7 +696,15 @@ private fun LibraryVideoCard(
 }
 
 @Composable
-private fun SelectionBar(count: Int, onClear: () -> Unit, onAdd: () -> Unit) {
+private fun SelectionBar(
+    count: Int,
+    playlists: List<PlaylistEntity>,
+    activePlaylistId: Long,
+    onClear: () -> Unit,
+    onAdd: () -> Unit,
+    onAddToPlaylist: (Long) -> Unit,
+) {
+    var playlistMenuOpen by remember { mutableStateOf(false) }
     Surface(color = AppTheme.colors.surfaceHigh, tonalElevation = 4.dp) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
@@ -704,7 +723,32 @@ private fun SelectionBar(count: Int, onClear: () -> Unit, onAdd: () -> Unit) {
             Button(onClick = onAdd) {
                 Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Hinzufügen ($count)")
+                Text("Aktive ($count)")
+            }
+            Spacer(Modifier.width(8.dp))
+            Box {
+                OutlinedButton(onClick = { playlistMenuOpen = true }) {
+                    Text("In Playlist")
+                }
+                DropdownMenu(
+                    expanded = playlistMenuOpen,
+                    onDismissRequest = { playlistMenuOpen = false },
+                ) {
+                    playlists.forEach { playlist ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    playlist.name +
+                                        if (playlist.id == activePlaylistId) " (aktiv)" else "",
+                                )
+                            },
+                            onClick = {
+                                playlistMenuOpen = false
+                                onAddToPlaylist(playlist.id)
+                            },
+                        )
+                    }
+                }
             }
         }
     }

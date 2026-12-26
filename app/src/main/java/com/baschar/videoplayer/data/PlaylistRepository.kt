@@ -61,6 +61,27 @@ class PlaylistRepository(
         writeMutex.withLock { insertPlaylistLocked(clean) }
     }
 
+    /**
+     * Ensures that the dedicated favorites playlist exists.
+     *
+     * It is a normal playlist, so it can be switched, played and reordered like every other
+     * playlist. Favoriting a video adds a reference to it; removing the favorite removes only the
+     * reference from this playlist, never from the original file or other playlists.
+     */
+    suspend fun ensureFavoritesPlaylist(): PlaylistEntity = withContext(Dispatchers.IO) {
+        writeMutex.withLock {
+            playlistDao.getByName(FAVORITES_PLAYLIST_NAME)
+                ?: insertPlaylistLocked(FAVORITES_PLAYLIST_NAME)
+        }
+    }
+
+    suspend fun removeUriFromPlaylist(playlistId: Long, uri: String) =
+        withContext(Dispatchers.IO) {
+            writeMutex.withLock {
+                videoDao.deleteByUri(playlistId, uri)
+            }
+        }
+
     suspend fun renamePlaylist(id: Long, name: String): Boolean = withContext(Dispatchers.IO) {
         val clean = cleanName(name) ?: return@withContext false
         writeMutex.withLock {
@@ -325,6 +346,7 @@ class PlaylistRepository(
         const val ORDER_GAP = 1024L
         const val MIN_PLAY_COUNT = 0
         const val MAX_PLAY_COUNT = 10
+        const val FAVORITES_PLAYLIST_NAME = "Favoriten"
         private const val MAX_ERROR_LENGTH = 500
         private const val MAX_NAME_LENGTH = 60
     }

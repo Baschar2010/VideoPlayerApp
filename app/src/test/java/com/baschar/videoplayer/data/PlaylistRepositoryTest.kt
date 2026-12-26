@@ -157,6 +157,23 @@ class PlaylistRepositoryTest {
     }
 
     @Test
+    fun favorites_playlist_isDedicatedAndRemovesOnlyItsReference() = runTest {
+        val uri = Uri.parse("content://test/favorite.mp4")
+        assertEquals(1, repository.addUris(defaultPlaylistId, listOf(uri)).added)
+
+        val favorites = repository.ensureFavoritesPlaylist()
+        assertEquals(PlaylistRepository.FAVORITES_PLAYLIST_NAME, favorites.name)
+        assertEquals(1, repository.addUris(favorites.id, listOf(uri)).added)
+        assertEquals(1, repository.count(favorites.id))
+
+        repository.removeUriFromPlaylist(favorites.id, uri.toString())
+
+        assertEquals(0, repository.count(favorites.id))
+        assertEquals(1, repository.count(defaultPlaylistId))
+        assertEquals(listOf("favorite.mp4"), repository.snapshot(defaultPlaylistId).map { it.title })
+    }
+
+    @Test
     fun move_reordersItemsAndNormalizesSortOrder() = runTest {
         repository.addUris(
             defaultPlaylistId,

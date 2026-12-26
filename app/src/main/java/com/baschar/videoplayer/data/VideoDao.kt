@@ -30,6 +30,9 @@ interface VideoDao {
     @Query("DELETE FROM videos WHERE id = :id")
     suspend fun deleteById(id: Long)
 
+    @Query("DELETE FROM videos WHERE playlistId = :playlistId AND uri = :uri")
+    suspend fun deleteByUri(playlistId: Long, uri: String)
+
     @Query("UPDATE videos SET sortOrder = :sortOrder WHERE id = :id")
     suspend fun updateSortOrder(id: Long, sortOrder: Long)
 

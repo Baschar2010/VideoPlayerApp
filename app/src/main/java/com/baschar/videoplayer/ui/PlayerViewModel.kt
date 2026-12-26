@@ -120,6 +120,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             _activePlaylistId.value = resolved
         }
         viewModelScope.launch {
+            val favoriteUris = libraryPrefs.favorites()
+            if (favoriteUris.isNotEmpty()) {
+                val favoritesPlaylist = repository.ensureFavoritesPlaylist()
+                repository.addUris(favoritesPlaylist.id, favoriteUris.map { Uri.parse(it) })
+            }
+        }
+        viewModelScope.launch {
             videos.collect { refreshPlaybackState() }
         }
     }
@@ -242,6 +249,49 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         if (player == null || !player.isConnected) {
             _events.trySend("Der Player ist noch nicht bereit. Bitte kurz warten und erneut versuchen.")
             return
+        }
+
+        /** Adds one selection to a chosen playlist instead of always using the active one. */
+        fun addVideosToPlaylist(playlistId: Long, uris: List<Uri>) {
+            if (uris.isEmpty()) return
+            if (_importState.value.active) return
+            val player = controller
+            viewModelScope.launch {
+                _importState.value = ImportUiState(active = true, total = uris.size)
+                try {
+                    val result = repository.addUris(playlistId, uris) { processed, total ->
+                        _importState.value = ImportUiState(
+                            active = true,
+                            processed = processed,
+                            total = total,
+                        )
+                    }
+                    val name = playlists.value.firstOrNull { it.id == playlistId }?.name
+                        ?: "ausgewählte Playlist"
+                    val parts = buildList {
+                        if (result.added > 0) add("${result.added} hinzugefügt")
+                        if (result.duplicates > 0) add("${result.duplicates} bereits vorhanden")
+                        if (result.failed > 0) add("${result.failed} fehlgeschlagen")
+                    }
+                    _events.send(
+                        if (parts.isEmpty()) "Keine neuen Videos ausgewählt."
+                        else "Playlist \"$name\": ${parts.joinToString(", ")}.",
+                    )
+                    if (result.failureMessages.isNotEmpty()) {
+                        _events.send(result.failureMessages.first())
+                    }
+                    if (player != null && controllerPlaylistId == playlistId) {
+                        refreshPlaybackState()
+                    }
+                } catch (exception: Exception) {
+                    _events.send(
+                        "Videos konnten nicht hinzugefügt werden: " +
+                            (exception.message ?: exception.javaClass.simpleName),
+                    )
+                } finally {
+                    _importState.value = ImportUiState()
+                }
+            }
         }
         val playlistId = _activePlaylistId.value
         viewModelScope.launch {
@@ -753,6 +803,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun toggleFavorite(uri: String) {
         val favorite = libraryPrefs.toggleFavorite(uri)
         _favorites.value = libraryPrefs.favorites()
+        viewModelScope.launch {
+            val favoritesPlaylist = repository.ensureFavoritesPlaylist()
+            if (favorite) {
+                repository.addUris(favoritesPlaylist.id, listOf(Uri.parse(uri)))
+            } else {
+                repository.removeUriFromPlaylist(favoritesPlaylist.id, uri)
+            }
+        }
         _events.trySend(if (favorite) "Zu Favoriten hinzugefügt." else "Aus Favoriten entfernt.")
     }
 

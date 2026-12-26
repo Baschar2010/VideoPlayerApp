@@ -61,6 +61,7 @@ class PlaybackService : MediaSessionService() {
 
     /** Completed plays per media id in this service session, used for per-video repeat counts. */
     private val completedPlaysByMediaId = mutableMapOf<String, Int>()
+    private val repeatInProgressByMediaId = mutableSetOf<String>()
 
     override fun onCreate() {
         super.onCreate()
@@ -176,6 +177,15 @@ class PlaybackService : MediaSessionService() {
             newPosition: Player.PositionInfo,
             reason: Int,
         ) {
+            if (reason == Player.DISCONTINUITY_REASON_SEEK ||
+                reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT
+            ) {
+                val oldMediaId = oldPosition.mediaItem?.mediaId
+                val newMediaId = newPosition.mediaItem?.mediaId
+                if (oldMediaId != null && oldMediaId != newMediaId) {
+                    completedPlaysByMediaId.remove(oldMediaId)
+                }
+            }
             persistState()
         }
 
@@ -350,12 +360,15 @@ class PlaybackService : MediaSessionService() {
      */
     private fun repeatPreviousIfConfigured(mediaIdString: String) {
         val mediaId = mediaIdString.toLongOrNull() ?: return
+        if (repeatInProgressByMediaId.contains(mediaIdString)) return
+        repeatInProgressByMediaId += mediaIdString
         serviceScope.launch {
             val configured = runCatching {
                 playlistRepository.getById(mediaId)?.playCount ?: 1
             }.getOrDefault(1)
             if (configured <= 1) {
                 completedPlaysByMediaId.remove(mediaIdString)
+                repeatInProgressByMediaId.remove(mediaIdString)
                 return@launch
             }
             val completed = (completedPlaysByMediaId[mediaIdString] ?: 0) + 1
@@ -363,15 +376,21 @@ class PlaybackService : MediaSessionService() {
             val shouldRepeat = PlaybackRules.shouldRepeatVideo(configured, completed)
             if (!shouldRepeat) {
                 completedPlaysByMediaId.remove(mediaIdString)
+                repeatInProgressByMediaId.remove(mediaIdString)
                 return@launch
             }
             val index = (0 until player.mediaItemCount).firstOrNull { index ->
                 player.getMediaItemAt(index).mediaId == mediaIdString
-            } ?: return@launch
+            }
+            if (index == null) {
+                repeatInProgressByMediaId.remove(mediaIdString)
+                return@launch
+            }
             val resume = player.playWhenReady || player.playbackState == Player.STATE_ENDED
             player.seekTo(index, 0L)
             player.prepare()
             player.playWhenReady = resume
+            repeatInProgressByMediaId.remove(mediaIdString)
         }
     }
 

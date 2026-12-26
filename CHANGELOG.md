@@ -5,6 +5,17 @@ Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0
 
 ---
 
+## [Unreleased]
+
+### Hinzugefügt
+
+- Mehrfachauswahl in der Videogalerie kann gezielt in jede vorhandene Playlist übernommen werden.
+- Favoriten werden als normale lokale Playlist „Favoriten“ geführt und bleiben über die Playlist-Auswahl erreichbar.
+
+### Geändert
+
+- Wiederholungszähler pro Video werden bei manuellen Sprüngen zurückgesetzt und Mehrfachaufrufe beim automatischen Ende werden gegen Wiederholungsschleifen geschützt.
+
 ## [1.1.0] – 2026-12-09
 
 Große Funktionsversion: In-App-Galerie mit Vorschau, beliebig viele Playlists, eine **Wiederholungsanzahl pro einzelnem Video** sowie Vollbild, PiP, Untertitel, Geschwindigkeit und Bibliotheksfunktionen.

@@ -49,8 +49,9 @@ Entwickelt mit Kotlin, Jetpack Compose, Media3/ExoPlayer und Room. Keine Cloud, 
 - **Große Vorschaubilder** aus der Gerätegalerie (`MediaStore.Video`).
 - **Große Vorschau mit Wiedergabe**, bevor Videos übernommen werden.
 - **Klare Mehrfachauswahl** mit sichtbaren Markierungen; alle ausgewählten Videos werden mit einem Klick hinzugefügt.
+- Mehrfachauswahl kann gezielt in die aktive oder eine andere vorhandene Playlist hinzugefügt werden.
 - **Suche** nach Titel sowie Sortierung nach **Name, Datum, Größe und Dauer** (auf-/absteigend).
-- **Favoriten** und **zuletzt gespielt** (lokal, ohne Cloud).
+- **Favoriten** und **zuletzt gespielt** (lokal, ohne Cloud). Favoriten werden zusätzlich als eigene Playlist „Favoriten“ geführt und können direkt abgespielt werden.
 - Erkennung **fehlender bzw. verschobener Dateien** als reine Prüfung – es wird nichts automatisch gelöscht.
 - Wenn die Medienberechtigung verweigert wird, stehen der Android Photo Picker und der SAF-Dateiauswahldialog als Fallback bereit.
 

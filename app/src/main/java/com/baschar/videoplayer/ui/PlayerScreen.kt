@@ -497,9 +497,15 @@ fun PlayerRoute(
             existingUris = videos.map { it.uri }.toSet(),
             favorites = favorites,
             recent = recent,
+            playlists = playlists,
+            activePlaylistId = activePlaylistId,
             onToggleFavorite = playerViewModel::toggleFavorite,
             onAdd = { uris ->
                 playerViewModel.addVideos(uris)
+                closeLibrary()
+            },
+            onAddToPlaylist = { targetId, uris ->
+                playerViewModel.addVideosToPlaylist(targetId, uris)
                 closeLibrary()
             },
             onOpenSystemGallery = openSystemGalleryFromLibrary,
