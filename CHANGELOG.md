@@ -5,7 +5,28 @@ Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0
 
 ---
 
-## [Unreleased]
+## [1.2.0] – 2026-01-01
+
+### Hinzugefügt
+
+- **Vollständiges Playlist-Backup/Restore als ZIP:** einzelne, mehrere oder alle Playlists sichern mit echten Mediendateien (Video + MP3), Metadaten, Playlist-Einstellungen und SHA-256-Prüfsummen. Vor dem Export wird der freie Speicherplatz geprüft; beschädigte/inkomplette Backups werden erkannt. Restore ist konfliktfrei (Umbenennen/Ersetzen/Überspringen), funktioniert nach vollständiger Neuinstallation ohne Abhängigkeit von alten URIs.
+- **MP3/Audio-Support im gleichen Player:** MP3s aus dem Gerät auswählen und zu Playlists hinzufügen; gemischte Video+MP3-Playlists mit korrekter Reihenfolge und Auto-Next; Audio-Wiedergabe ohne Video-Bild, Hintergrundwiedergabe mit Screen-Off, Lock-Screen/Notifications/Bluetooth-Steuerung.
+- **Lokale Video-zu-MP3-Umwandlung:** aus einem bestehenden Video die Audiospur als echte MP3 extrahieren (MediaCodec + jump3r), Namen/Speicherort wählen, optional direkt zur Playlist hinzufügen; Originalvideo bleibt unverändert; Fortschrittsanzeige; klare Fehler für nicht unterstützte Formate; keine Cloud/Bezahl-APIs.
+- **UI für neue Funktionen:** im leeren Playlist-Zustand Buttons „MP3/Audio hinzufügen“ und „Video + Musik auswählen“; im Playlist-Menü Einträge für Audio/Mixed; Restore-Dialog mit Konflikt-Strategie-Chips; Einstellungen mit „Sichern/Wiederherstellen/Video in MP3 umwandeln“.
+- Room-Datenbank Migration v3: `mediaType` und `mimeType` Spalten, bestehende Daten bleiben erhalten.
+- Automatisierte Tests: Migration 1→2→3 + 2→3 (Daten/Reihenfolge/Metadaten), BackupManager ZIP-Roundtrip + Konflikte + beschädigte Backups, MixedPlaylistPlaybackTest.
+
+### Geändert
+
+- `versionCode` 5 → 6, `versionName` 1.1.1 → 1.2.0.
+- `READ_MEDIA_AUDIO` Berechtigung für MP3-Auswahl hinzugefügt.
+- jump3r 1.0.5 (LGPL-2.1+) als reine Java MP3-Encoder-Abhängigkeit (~345 KB, keine Native-Libs).
+
+### Erhalten
+
+- Alle bestehenden Features/Verhalten: Hintergrundwiedergabe, Lock-Screen/Notifications/Bluetooth, Repeat/Shuffle/Speed/Subtitles/PiP/Vollbild, Multi-Playlists, pro-Video-Wiederholungsanzahl, Galerie/Bibliothek, In-App-Updates, lokal-only/keine Ads/keine Cloud/keine bezahlten APIs, Originaldateien werden nie gelöscht, Einstellungen persistent.
+
+## [1.1.1] – 2026-12-26
 
 ### Hinzugefügt
 
@@ -15,6 +36,9 @@ Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0
 ### Geändert
 
 - Wiederholungszähler pro Video werden bei manuellen Sprüngen zurückgesetzt und Mehrfachaufrufe beim automatischen Ende werden gegen Wiederholungsschleifen geschützt.
+- `versionCode` 4 → 5, `versionName` 1.1.0 → 1.1.1.
+
+---
 
 ## [1.1.0] – 2026-12-09
 
