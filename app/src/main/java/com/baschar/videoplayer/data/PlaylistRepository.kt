@@ -1,4 +1,4 @@
-package com.baschar.videoplayer.data
+﻿package com.baschar.videoplayer.data
 
 import android.content.Context
 import android.content.Intent
@@ -14,8 +14,8 @@ import kotlinx.coroutines.withContext
  * Single source of truth for playlists and their order. The Media3 player is kept in sync by the
  * ViewModel (switch/add/remove/move) and restored from this database whenever the service starts.
  *
- * Deleting a playlist or an entry only removes database references. The original media files are
- * never copied, moved or deleted by this class.
+ * Deleting a playlist or an entry only removes database references. Original source media files
+ * are never copied, moved or deleted by this class.
  */
 class PlaylistRepository(
     private val context: Context,
@@ -35,11 +35,6 @@ class PlaylistRepository(
         playlistDao.getAll()
     }
 
-    /**
-     * Returns [preferred] if it still exists, otherwise the first existing playlist. If the
-     * database has no playlist at all (only possible on a damaged database), the default playlist
-     * is created. The returned id is always valid.
-     */
     suspend fun ensureActivePlaylist(preferred: Long?): Long = withContext(Dispatchers.IO) {
         writeMutex.withLock {
             preferred?.let { id -> playlistDao.getById(id)?.let { return@withLock it.id } }
@@ -55,7 +50,6 @@ class PlaylistRepository(
         videoDao.countForPlaylist(playlistId)
     }
 
-    /** Creates a playlist. Blank names are rejected so the UI can show a clear validation error. */
     suspend fun createPlaylist(name: String): PlaylistEntity? = withContext(Dispatchers.IO) {
         val clean = cleanName(name) ?: return@withContext null
         writeMutex.withLock { insertPlaylistLocked(clean) }
@@ -91,10 +85,6 @@ class PlaylistRepository(
         }
     }
 
-    /**
-     * Deletes a playlist and its references (ON DELETE CASCADE). The last remaining playlist is
-     * protected, so the app can never end up without a place to store videos.
-     */
     suspend fun deletePlaylist(id: Long): DeletePlaylistResult = withContext(Dispatchers.IO) {
         writeMutex.withLock {
             val playlists = playlistDao.getAll()
@@ -114,8 +104,6 @@ class PlaylistRepository(
             }
             val next = playlists.firstOrNull { it.id != id }
             database.withTransaction {
-                // Explicit delete keeps the behaviour clear even if a device has foreign keys
-                // disabled at the SQLite level.
                 videoDao.deleteAllForPlaylist(id)
                 playlistDao.deleteById(id)
             }
@@ -160,6 +148,8 @@ class PlaylistRepository(
                         addedAt = System.currentTimeMillis(),
                         lastError = null,
                         sizeBytes = metadata.sizeBytes,
+                        mediaType = metadata.mediaType,
+                        mimeType = metadata.mimeType,
                     )
                     val id = videoDao.insert(entity)
                     if (id == -1L) {
@@ -190,9 +180,6 @@ class PlaylistRepository(
         writeMutex.withLock { videoDao.deleteById(id) }
     }
 
-    /**
-     * Moves one entry inside a playlist and rewrites normalized positions in one transaction.
-     */
     suspend fun move(playlistId: Long, fromIndex: Int, toIndex: Int): List<VideoEntity>? =
         withContext(Dispatchers.IO) {
             writeMutex.withLock {
@@ -211,14 +198,13 @@ class PlaylistRepository(
             }
         }
 
-    /** Moves one entry to another playlist, appending it there. */
     suspend fun moveVideoToPlaylist(videoId: Long, targetPlaylistId: Long): MoveResult =
         withContext(Dispatchers.IO) {
             writeMutex.withLock {
                 val video = videoDao.getById(videoId)
-                    ?: return@withLock MoveResult(false, "Das Video existiert nicht mehr.")
+                    ?: return@withLock MoveResult(false, "Das Medium existiert nicht mehr.")
                 if (video.playlistId == targetPlaylistId) {
-                    return@withLock MoveResult(false, "Das Video ist bereits in dieser Playlist.")
+                    return@withLock MoveResult(false, "Das Medium ist bereits in dieser Playlist.")
                 }
                 if (playlistDao.getById(targetPlaylistId) == null) {
                     return@withLock MoveResult(false, "Die Ziel-Playlist existiert nicht mehr.")
@@ -226,7 +212,7 @@ class PlaylistRepository(
                 if (videoDao.findByUri(targetPlaylistId, video.uri) != null) {
                     return@withLock MoveResult(
                         false,
-                        "Dieses Video ist in der Ziel-Playlist bereits vorhanden.",
+                        "Dieses Medium ist in der Ziel-Playlist bereits vorhanden.",
                     )
                 }
                 val nextOrder = videoDao.maxSortOrder(targetPlaylistId) + ORDER_GAP
@@ -252,11 +238,6 @@ class PlaylistRepository(
         videoDao.updatePosition(id, positionMs.coerceAtLeast(0L))
     }
 
-    /**
-     * Sets how often one video is played before the playlist moves on. 0 means repeat forever,
-     * 1 means play once, 2..10 repeat that many times. The value only affects playback order; no
-     * file is changed.
-     */
     suspend fun setPlayCount(id: Long, count: Int) = withContext(Dispatchers.IO) {
         videoDao.updatePlayCount(id, count.coerceIn(MIN_PLAY_COUNT, MAX_PLAY_COUNT))
     }
@@ -269,11 +250,6 @@ class PlaylistRepository(
         videoDao.getById(id)
     }
 
-    /**
-     * Opens every referenced document read-only and flags entries that can no longer be opened.
-     * Nothing is modified or deleted. A permission problem can make files look missing; the UI
-     * therefore labels this as a check, not as an automatic cleanup.
-     */
     suspend fun checkMissing(playlistId: Long): MissingCheckResult = withContext(Dispatchers.IO) {
         val items = videoDao.getAllForPlaylist(playlistId)
         var missing = 0
@@ -285,10 +261,70 @@ class PlaylistRepository(
         MissingCheckResult(checked = items.size, missing = missing)
     }
 
-    private fun isAvailable(uriString: String): Boolean = runCatching {
+    internal fun isAvailable(uriString: String): Boolean = runCatching {
         val uri = Uri.parse(uriString)
         context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { true } ?: false
     }.getOrDefault(false)
+
+    suspend fun insertPlaylistWithItems(
+        name: String,
+        items: List<VideoEntity>,
+        conflict: RestoreConflict,
+    ): RestorePlaylistResult = withContext(Dispatchers.IO) {
+        writeMutex.withLock {
+            val existing = playlistDao.getAll().firstOrNull { it.name == name }
+            val targetPlaylistId: Long
+            val targetName: String
+            when {
+                existing == null -> {
+                    targetPlaylistId = insertPlaylistLocked(name).id
+                    targetName = name
+                }
+                conflict == RestoreConflict.SKIP -> return@withLock RestorePlaylistResult(false, existing.id, name, 0, "übersprungen")
+                conflict == RestoreConflict.REPLACE -> {
+                    database.withTransaction { videoDao.deleteAllForPlaylist(existing.id) }
+                    targetPlaylistId = existing.id
+                    targetName = existing.name
+                }
+                conflict == RestoreConflict.RENAME -> {
+                    val unique = uniqueName(name)
+                    targetPlaylistId = insertPlaylistLocked(unique).id
+                    targetName = unique
+                }
+                else -> return@withLock RestorePlaylistResult(false, existing.id, name, 0, "Konflikt")
+            }
+
+            var nextOrder = videoDao.maxSortOrder(targetPlaylistId) + ORDER_GAP
+            var imported = 0
+            database.withTransaction {
+                items.forEach { item ->
+                    val toInsert = item.copy(id = 0L, playlistId = targetPlaylistId, sortOrder = nextOrder)
+                    val id = videoDao.insert(toInsert)
+                    if (id != -1L) {
+                        imported++
+                        nextOrder += ORDER_GAP
+                    } else {
+                        // duplicate uri in target: skip silently
+                    }
+                }
+            }
+            RestorePlaylistResult(true, targetPlaylistId, targetName, imported, null)
+        }
+    }
+
+    suspend fun allPlaylistIdsWithNames(): List<PlaylistEntity> = playlistsSnapshot()
+
+    private suspend fun uniqueName(base: String): String {
+        val existing = playlistDao.getAll().map { it.name }.toSet()
+        if (base !in existing) return base
+        var i = 2
+        while (i < 10_000) {
+            val candidate = "$base ($i)".take(MAX_NAME_LENGTH)
+            if (candidate !in existing) return candidate
+            i++
+        }
+        return "$base ${System.currentTimeMillis()}".take(MAX_NAME_LENGTH)
+    }
 
     private suspend fun insertPlaylistLocked(name: String): PlaylistEntity {
         val order = playlistDao.maxSortOrder() + ORDER_GAP
@@ -313,9 +349,6 @@ class PlaylistRepository(
                 Intent.FLAG_GRANT_READ_URI_PERMISSION,
             )
         }
-        // Some document providers do not offer persistable grants. In that case playback can
-        // still work for the current process lifetime; a later failure is shown as a readable
-        // error instead of crashing.
     }
 
     data class AddResult(
@@ -341,6 +374,16 @@ class PlaylistRepository(
         val checked: Int,
         val missing: Int,
     )
+
+    data class RestorePlaylistResult(
+        val restored: Boolean,
+        val playlistId: Long,
+        val name: String,
+        val importedItems: Int,
+        val message: String?,
+    )
+
+    enum class RestoreConflict { REPLACE, RENAME, SKIP }
 
     companion object {
         const val ORDER_GAP = 1024L

@@ -1,8 +1,8 @@
-package com.baschar.videoplayer.data
+﻿package com.baschar.videoplayer.data
 
 import android.net.Uri
 
-/** One video that MediaStore knows about. The file itself is only read, never modified. */
+/** One media item that MediaStore knows about. The file itself is only read, never modified. */
 data class LibraryVideo(
     val id: Long,
     val uri: Uri,
@@ -11,11 +11,13 @@ data class LibraryVideo(
     val sizeBytes: Long,
     val dateAddedSeconds: Long,
     val folder: String? = null,
+    val mediaType: String = MediaType.VIDEO,
+    val mimeType: String? = null,
 ) {
     val uriString: String get() = uri.toString()
 }
 
-/** Sort options for the in-app video library. */
+/** Sort options for the in-app media library. */
 enum class LibrarySortMode {
     NAME,
     DATE_ADDED,

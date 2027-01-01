@@ -1,4 +1,4 @@
-package com.baschar.videoplayer.data
+﻿package com.baschar.videoplayer.data
 
 import androidx.room.Dao
 import androidx.room.Insert
@@ -56,7 +56,4 @@ interface VideoDao {
 
     @Query("SELECT COUNT(*) FROM videos WHERE playlistId = :playlistId")
     suspend fun countForPlaylist(playlistId: Long): Int
-
-    @Query("SELECT COUNT(*) FROM videos")
-    suspend fun countAll(): Int
 }

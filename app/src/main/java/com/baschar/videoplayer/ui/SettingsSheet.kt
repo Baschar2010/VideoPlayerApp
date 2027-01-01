@@ -1,4 +1,4 @@
-package com.baschar.videoplayer.ui
+﻿package com.baschar.videoplayer.ui
 
 import com.baschar.videoplayer.ui.theme.AppTheme
 import com.baschar.videoplayer.ui.theme.ThemeMode
@@ -72,6 +72,11 @@ fun SettingsSheet(
     onShowLicenses: () -> Unit,
     onShowAbout: () -> Unit,
     onOpenRepository: () -> Unit,
+    onBackup: () -> Unit = {},
+    onRestore: () -> Unit = {},
+    onConvertToMp3: () -> Unit = {},
+    backupBusy: Boolean = false,
+    convertBusy: Boolean = false,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -95,7 +100,7 @@ fun SettingsSheet(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "Version ${updateState.installedVersion} · Open Source · MIT",
+                text = "Version ${updateState.installedVersion} Â· Open Source Â· MIT",
                 style = MaterialTheme.typography.bodySmall,
                 color = AppTheme.colors.textSecondary,
             )
@@ -119,7 +124,7 @@ fun SettingsSheet(
                                 color = AppTheme.colors.textPrimary,
                             )
                             Text(
-                                text = "Täglich höchstens einmal, nur über GitHub.",
+                                text = "TÃ¤glich hÃ¶chstens einmal, nur Ã¼ber GitHub.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = AppTheme.colors.textSecondary,
                             )
@@ -132,8 +137,8 @@ fun SettingsSheet(
 
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        text = lastCheckLabel?.let { "Zuletzt geprüft: $it" }
-                            ?: "Noch nicht geprüft.",
+                        text = lastCheckLabel?.let { "Zuletzt geprÃ¼ft: $it" }
+                            ?: "Noch nicht geprÃ¼ft.",
                         style = MaterialTheme.typography.labelSmall,
                         color = AppTheme.colors.textMuted,
                     )
@@ -160,7 +165,7 @@ fun SettingsSheet(
                             )
                             Spacer(Modifier.width(8.dp))
                         }
-                        Text(if (updateState.checking) "Prüfe …" else "Jetzt prüfen")
+                        Text(if (updateState.checking) "PrÃ¼fe â€¦" else "Jetzt prÃ¼fen")
                     }
 
                     if (updateState.release != null) {
@@ -184,7 +189,7 @@ fun SettingsSheet(
                                 Spacer(Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Update ${updateState.release.version} verfügbar",
+                                        text = "Update ${updateState.release.version} verfÃ¼gbar",
                                         style = MaterialTheme.typography.titleSmall,
                                         color = AppTheme.colors.textPrimary,
                                     )
@@ -205,13 +210,36 @@ fun SettingsSheet(
 
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        text = "Updates werden ausschließlich von " +
+                        text = "Updates werden ausschlieÃŸlich von " +
                             "github.com/Baschar2010/VideoPlayerApp geladen und vor der " +
-                            "Installation per SHA-256 und App-Signatur geprüft. Es gibt keine " +
+                            "Installation per SHA-256 und App-Signatur geprÃ¼ft. Es gibt keine " +
                             "stille Installation.",
                         style = MaterialTheme.typography.labelSmall,
                         color = AppTheme.colors.textMuted,
                     )
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
+            SectionLabel("Sicherung & Werkzeuge")
+            Card(
+                colors = CardDefaults.cardColors(containerColor = AppTheme.colors.surfaceHigh),
+                border = BorderStroke(1.dp, AppTheme.colors.outlineSoft),
+                shape = RoundedCornerShape(18.dp),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("Playlists sichern und wiederherstellen", style = MaterialTheme.typography.titleSmall, color = AppTheme.colors.textPrimary)
+                    Spacer(Modifier.height(4.dp))
+                    Text("ZIP-Sicherung mit echten Mediendateien (Videos/MP3). Funktioniert auch nach Neuinstallation.", style = MaterialTheme.typography.bodySmall, color = AppTheme.colors.textSecondary)
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = onBackup, enabled = !backupBusy) { Text("Sichern") }
+                        TextButton(onClick = onRestore, enabled = !backupBusy) { Text("Wiederherstellen") }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text("Video in MP3 umwandeln (lokal, Original bleibt unverändert)", style = MaterialTheme.typography.bodySmall, color = AppTheme.colors.textSecondary)
+                    Spacer(Modifier.height(6.dp))
+                    TextButton(onClick = onConvertToMp3, enabled = !convertBusy) { Text(if (convertBusy) "MP3 wird erstellt…" else "Video in MP3 umwandeln") }
                 }
             }
 
@@ -255,7 +283,7 @@ fun SettingsSheet(
             }
 
             Spacer(Modifier.height(20.dp))
-            SectionLabel("Rechtliches & Über")
+            SectionLabel("Rechtliches & Ãœber")
             Card(
                 colors = CardDefaults.cardColors(containerColor = AppTheme.colors.surfaceHigh),
                 border = BorderStroke(1.dp, AppTheme.colors.outlineSoft),
@@ -278,14 +306,14 @@ fun SettingsSheet(
                     HorizontalDivider(color = AppTheme.colors.outlineSoft)
                     SettingsRow(
                         icon = Icons.Filled.Info,
-                        title = "Über die App",
+                        title = "Ãœber die App",
                         subtitle = "Version, Herkunft, Projekt",
                         onClick = onShowAbout,
                     )
                     HorizontalDivider(color = AppTheme.colors.outlineSoft)
                     SettingsRow(
                         icon = Icons.AutoMirrored.Filled.OpenInNew,
-                        title = "GitHub-Projekt öffnen",
+                        title = "GitHub-Projekt Ã¶ffnen",
                         subtitle = "github.com/Baschar2010/VideoPlayerApp",
                         onClick = onOpenRepository,
                     )
@@ -316,8 +344,8 @@ fun SettingsSheet(
                             color = AppTheme.colors.textPrimary,
                         )
                         Text(
-                            text = "Deine Videos und Wiedergabedaten verlassen das Gerät nicht. " +
-                                "Die Update-Prüfung ist die einzige Verbindung ins Internet.",
+                            text = "Deine Videos und Wiedergabedaten verlassen das GerÃ¤t nicht. " +
+                                "Die Update-PrÃ¼fung ist die einzige Verbindung ins Internet.",
                             style = MaterialTheme.typography.bodySmall,
                             color = AppTheme.colors.textSecondary,
                         )
@@ -444,10 +472,12 @@ fun LegalDialog(
                     horizontalArrangement = Arrangement.End,
                 ) {
                     TextButton(onClick = onDismiss) {
-                        Text("Schließen", color = AppTheme.colors.teal, fontWeight = FontWeight.Bold)
+                        Text("SchlieÃŸen", color = AppTheme.colors.teal, fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
     }
 }
+
+

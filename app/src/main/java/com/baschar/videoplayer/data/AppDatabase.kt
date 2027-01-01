@@ -1,4 +1,4 @@
-package com.baschar.videoplayer.data
+﻿package com.baschar.videoplayer.data
 
 import android.content.Context
 import androidx.room.Database
@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [PlaylistEntity::class, VideoEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -89,6 +89,16 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Version 3 adds mixed-media support. Existing rows are all videos and keep all data.
+         */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `videos` ADD COLUMN `mediaType` TEXT NOT NULL DEFAULT '${MediaType.VIDEO}'")
+                db.execSQL("ALTER TABLE `videos` ADD COLUMN `mimeType` TEXT")
+            }
+        }
+
         private val seedDefaultPlaylist = object : Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
                 super.onCreate(db)
@@ -108,7 +118,7 @@ abstract class AppDatabase : RoomDatabase() {
                     DATABASE_NAME,
                 )
                     // Never destroy user playlists silently. Every schema bump needs a migration.
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .addCallback(seedDefaultPlaylist)
                     .build()
                     .also { instance = it }

@@ -1,4 +1,4 @@
-package com.baschar.videoplayer.ui
+﻿package com.baschar.videoplayer.ui
 
 import android.app.Application
 import android.content.ComponentName
@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.io.File
 
 /**
  * UI-side controller. It never creates its own ExoPlayer: all playback state belongs to the
@@ -47,6 +48,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private val repository: PlaylistRepository = app.container.playlistRepository
     private val stateStore: PlaybackStateStore = app.container.playbackStateStore
     private val libraryPrefs: LibraryPrefs = app.container.libraryPrefs
+    private val backupManager = com.baschar.videoplayer.backup.BackupManager(application, app.container.database, repository)
+    private val converter = com.baschar.videoplayer.convert.VideoToMp3Converter(application)
 
     val playlists: StateFlow<List<PlaylistEntity>> = repository.playlists.stateIn(
         scope = viewModelScope,
@@ -81,6 +84,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private val _importState = MutableStateFlow(ImportUiState())
     val importState: StateFlow<ImportUiState> = _importState.asStateFlow()
 
+    private val _backupState = MutableStateFlow(BackupUiState())
+    val backupState: StateFlow<BackupUiState> = _backupState.asStateFlow()
+
+    private val _convertState = MutableStateFlow(ConvertUiState())
+    val convertState: StateFlow<ConvertUiState> = _convertState.asStateFlow()
+
     private val _events = Channel<String>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
 
@@ -106,7 +115,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             val title = controller?.currentMediaItem?.mediaMetadata?.title?.toString() ?: "Video"
             _events.trySend(
                 "$title konnte nicht abgespielt werden. " +
-                    "Das nächste verfügbare Video wird verwendet.",
+                    "Das nÃ¤chste verfÃ¼gbare Video wird verwendet.",
             )
             refreshPlaybackState()
         }
@@ -272,12 +281,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 }
                 val parts = buildList {
-                    if (result.added > 0) add("${result.added} hinzugefügt")
+                    if (result.added > 0) add("${result.added} hinzugefÃ¼gt")
                     if (result.duplicates > 0) add("${result.duplicates} bereits vorhanden")
                     if (result.failed > 0) add("${result.failed} fehlgeschlagen")
                 }
                 val message = if (parts.isEmpty()) {
-                    "Keine neuen Videos ausgewählt."
+                    "Keine neuen Videos ausgewÃ¤hlt."
                 } else {
                     "Playlist: ${parts.joinToString(", ")}."
                 }
@@ -287,7 +296,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 }
             } catch (exception: Exception) {
                 _events.send(
-                    "Videos konnten nicht hinzugefügt werden: " +
+                    "Videos konnten nicht hinzugefÃ¼gt werden: " +
                         (exception.message ?: exception.javaClass.simpleName),
                 )
             } finally {
@@ -389,7 +398,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     _events.send("Reihenfolge aktualisiert.")
                 }
             }.onFailure {
-                _events.send("Reihenfolge konnte nicht geändert werden: ${it.message ?: "Fehler"}")
+                _events.send("Reihenfolge konnte nicht geÃ¤ndert werden: ${it.message ?: "Fehler"}")
             }
         }
     }
@@ -432,7 +441,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     commit = true,
                     playlistId = playlistId,
                 )
-                _events.send("Playlist geleert. Die Originaldateien wurden nicht verändert.")
+                _events.send("Playlist geleert. Die Originaldateien wurden nicht verÃ¤ndert.")
             }.onFailure {
                 _events.send("Playlist konnte nicht geleert werden: ${it.message ?: "Fehler"}")
             }
@@ -449,7 +458,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     val index = player.indexOfMediaId(videoId)
                     if (index >= 0) player.removeMediaItem(index)
                 }
-                _events.send("Video in die ausgewählte Playlist verschoben.")
+                _events.send("Video in die ausgewÃ¤hlte Playlist verschoben.")
             } else {
                 _events.send(result.message ?: "Video konnte nicht verschoben werden.")
             }
@@ -463,14 +472,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 val result = repository.checkMissing(playlistId)
                 _events.send(
                     if (result.missing == 0) {
-                        "Alle ${result.checked} Dateien sind weiterhin verfügbar."
+                        "Alle ${result.checked} Dateien sind weiterhin verfÃ¼gbar."
                     } else {
                         "${result.missing} von ${result.checked} Dateien sind nicht mehr " +
-                            "auffindbar. Es wurde nichts gelöscht."
+                            "auffindbar. Es wurde nichts gelÃ¶scht."
                     },
                 )
             }.onFailure {
-                _events.send("Prüfung fehlgeschlagen: ${it.message ?: "Unbekannter Fehler"}")
+                _events.send("PrÃ¼fung fehlgeschlagen: ${it.message ?: "Unbekannter Fehler"}")
             }
         }
     }
@@ -486,7 +495,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             val created = repository.createPlaylist(name)
             if (created == null) {
-                _events.send("Bitte einen Namen für die Playlist eingeben.")
+                _events.send("Bitte einen Namen fÃ¼r die Playlist eingeben.")
                 return@launch
             }
             activatePlaylist(created.id)
@@ -501,7 +510,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 if (renamed) {
                     "Playlist umbenannt."
                 } else {
-                    "Bitte einen gültigen Namen eingeben."
+                    "Bitte einen gÃ¼ltigen Namen eingeben."
                 },
             )
         }
@@ -512,7 +521,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             val active = playlistId == _activePlaylistId.value
             val result = repository.deletePlaylist(playlistId)
             if (!result.deleted) {
-                _events.send(result.reason ?: "Playlist konnte nicht gelöscht werden.")
+                _events.send(result.reason ?: "Playlist konnte nicht gelÃ¶scht werden.")
                 return@launch
             }
             if (active) {
@@ -521,7 +530,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     activatePlaylist(next)
                 }
             }
-            _events.send("Playlist gelöscht. Deine Videodateien wurden nicht verändert.")
+            _events.send("Playlist gelÃ¶scht. Deine Videodateien wurden nicht verÃ¤ndert.")
         }
     }
 
@@ -824,6 +833,107 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         _events.trySend(if (favorite) "Zu Favoriten hinzugefügt." else "Aus Favoriten entfernt.")
     }
 
+    // --------------------------------------------------------------- Backup/Restore
+
+    suspend fun estimateBackup(playlistIds: List<Long>) = backupManager.estimate(playlistIds)
+
+    fun backupPlaylists(playlistIds: List<Long>, destination: Uri) {
+        if (_backupState.value.running) return
+        viewModelScope.launch {
+            _backupState.value = BackupUiState(running = true, message = "Sicherung wird vorbereitet...")
+            val result = backupManager.createBackup(playlistIds, destination) { progress ->
+                _backupState.value = BackupUiState(true, progress.done, progress.total, progress.message)
+            }
+            _backupState.value = BackupUiState()
+            result.onSuccess {
+                _events.send("Sicherung erstellt:  Playlist(en),  Medien.")
+            }.onFailure {
+                _events.send("Sicherung fehlgeschlagen: ")
+            }
+        }
+    }
+
+    suspend fun inspectBackup(uri: Uri) = backupManager.inspectBackup(uri)
+
+    fun restoreBackup(
+        uri: Uri,
+        selectedNames: Set<String>,
+        conflict: com.baschar.videoplayer.data.PlaylistRepository.RestoreConflict,
+    ) {
+        if (_backupState.value.running) return
+        viewModelScope.launch {
+            _backupState.value = BackupUiState(running = true, message = "Sicherung wird geprüft...")
+            val result = backupManager.restore(uri, selectedNames, conflictResolver = { conflict }) { progress ->
+                _backupState.value = BackupUiState(true, progress.done, progress.total, progress.message)
+            }
+            _backupState.value = BackupUiState()
+            result.onSuccess { r ->
+                val msg = buildString {
+                    append("Wiederhergestellt:  Playlist(en),  Medien.")
+                    if (r.skipped > 0) append("  übersprungen.")
+                }
+                _events.send(msg)
+                // refresh active playlist in case it was replaced
+                val resolved = repository.ensureActivePlaylist(_activePlaylistId.value)
+                if (resolved != _activePlaylistId.value) {
+                    activatePlaylist(resolved)
+                } else {
+                    controller?.let { resyncPlaylist(it) }
+                }
+            }.onFailure {
+                _events.send("Wiederherstellung fehlgeschlagen: ")
+            }
+        }
+    }
+
+    // --------------------------------------------------------------- Convert
+
+    fun convertVideoToMp3(source: Uri, destination: Uri, displayName: String, addToPlaylist: Boolean) {
+        if (_convertState.value.running) return
+        val playlistId = _activePlaylistId.value
+        viewModelScope.launch {
+            _convertState.value = ConvertUiState(running = true, percent = 0, message = "MP3 wird erstellt...")
+            val temp = File(app.cacheDir, "convert_.mp3")
+            val result = converter.convert(source, temp) { percent ->
+                _convertState.value = ConvertUiState(true, percent, "MP3 wird erstellt... %")
+            }
+            if (result.isFailure) {
+                temp.delete()
+                _convertState.value = ConvertUiState()
+                _events.send("Umwandlung fehlgeschlagen: ")
+                return@launch
+            }
+            val copyResult = runCatching {
+                app.contentResolver.openOutputStream(destination, "wt")?.use { out ->
+                    temp.inputStream().use { input -> input.copyTo(out) }
+                } ?: error("Zieldatei konnte nicht geschrieben werden.")
+            }
+            temp.delete()
+            if (copyResult.isFailure) {
+                _convertState.value = ConvertUiState()
+                _events.send("MP3 konnte nicht gespeichert werden: ")
+                return@launch
+            }
+            if (addToPlaylist) {
+                val added = runCatching { repository.addUris(playlistId, listOf(destination)) }
+                added.onSuccess { r ->
+                    if (r.added > 0) {
+                        controller?.let { player ->
+                            if (controllerPlaylistId == playlistId) {
+                                val wasEmpty = player.mediaItemCount == 0
+                                r.addedItems.forEach { player.addMediaItem(it.toMediaItem()) }
+                                if (wasEmpty) player.prepare()
+                            } else {
+                                setQueue(player, playlistId, repository.snapshot(playlistId))
+                            }
+                        }
+                    }
+                }
+            }
+            _convertState.value = ConvertUiState()
+            _events.send("MP3 erstellt: ")
+        }    }
+
     // --------------------------------------------------------------- Gallery
 
     /** Pauses background playback while the gallery preview uses its own temporary player. */
@@ -886,3 +996,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 }
+
+
+
+
+

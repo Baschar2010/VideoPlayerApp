@@ -1,4 +1,4 @@
-package com.baschar.videoplayer.ui
+﻿package com.baschar.videoplayer.ui
 
 import com.baschar.videoplayer.ui.theme.AppTheme
 
@@ -123,8 +123,9 @@ fun LibraryScreen(
     var videos by remember { mutableStateOf<List<LibraryVideo>>(emptyList()) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted ->
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grants ->
+        val granted = grants.values.any { it }
         permissionGranted = granted
         permissionDenied = !granted
     }
@@ -132,7 +133,7 @@ fun LibraryScreen(
     LaunchedEffect(permissionGranted) {
         if (!permissionGranted) return@LaunchedEffect
         loading = true
-        videos = withContext(Dispatchers.IO) { source.loadVideos() }
+        videos = withContext(Dispatchers.IO) { source.loadAll() }
         loading = false
     }
 
@@ -185,7 +186,7 @@ fun LibraryScreen(
                             color = AppTheme.colors.textPrimary,
                         )
                         Text(
-                            text = "Nur Lesen · lokale Dateien · keine Cloud",
+                            text = "Nur Lesen Â· lokale Dateien Â· keine Cloud",
                             style = MaterialTheme.typography.labelSmall,
                             color = AppTheme.colors.textMuted,
                         )
@@ -193,7 +194,7 @@ fun LibraryScreen(
                     IconButton(onClick = onClose) {
                         Icon(
                             imageVector = Icons.Filled.Close,
-                            contentDescription = "Galerie schließen",
+                            contentDescription = "Galerie schlieÃŸen",
                             tint = AppTheme.colors.textSecondary,
                         )
                     }
@@ -203,7 +204,7 @@ fun LibraryScreen(
                     PermissionContent(
                         denied = permissionDenied,
                         onRequest = {
-                            permissionLauncher.launch(MediaStoreVideoSource.requiredPermission())
+                            permissionLauncher.launch(MediaStoreVideoSource.requiredPermissions())
                         },
                         onOpenSystemGallery = onOpenSystemGallery,
                         onOpenFiles = onOpenFiles,
@@ -229,7 +230,7 @@ fun LibraryScreen(
                                 IconButton(onClick = { query = "" }) {
                                     Icon(
                                         imageVector = Icons.Filled.Close,
-                                        contentDescription = "Suche löschen",
+                                        contentDescription = "Suche lÃ¶schen",
                                         tint = AppTheme.colors.textMuted,
                                     )
                                 }
@@ -287,7 +288,7 @@ fun LibraryScreen(
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 CircularProgressIndicator(color = AppTheme.colors.teal)
                                 Spacer(Modifier.height(10.dp))
-                                Text("Videos werden gelesen …", color = AppTheme.colors.textSecondary)
+                                Text("Videos werden gelesen â€¦", color = AppTheme.colors.textSecondary)
                             }
                         }
                     } else if (displayed.isEmpty()) {
@@ -313,7 +314,7 @@ fun LibraryScreen(
                                             "Noch keine Favoriten markiert."
                                         tab == LibraryTab.RECENT ->
                                             "Noch keine zuletzt abgespielten Videos."
-                                        else -> "Keine Videos auf diesem Gerät gefunden."
+                                        else -> "Keine Videos auf diesem GerÃ¤t gefunden."
                                     },
                                     style = MaterialTheme.typography.titleSmall,
                                     color = AppTheme.colors.textSecondary,
@@ -321,7 +322,7 @@ fun LibraryScreen(
                                 if (tab == LibraryTab.ALL) {
                                     Spacer(Modifier.height(14.dp))
                                     OutlinedButton(onClick = onOpenFiles) {
-                                        Text("Aus Dateien auswählen")
+                                        Text("Aus Dateien auswÃ¤hlen")
                                     }
                                 }
                             }
@@ -432,8 +433,8 @@ private fun PermissionContent(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "Für die eigene Galerie liest die App ausschließlich Video-Dateien " +
-                        "auf diesem Gerät. Es wird nichts hochgeladen, kopiert oder verändert.",
+                    text = "FÃ¼r die eigene Galerie liest die App ausschlieÃŸlich Video-Dateien " +
+                        "auf diesem GerÃ¤t. Es wird nichts hochgeladen, kopiert oder verÃ¤ndert.",
                     style = MaterialTheme.typography.bodySmall,
                     color = AppTheme.colors.textSecondary,
                 )
@@ -455,7 +456,7 @@ private fun PermissionContent(
                     Text("Systemauswahl verwenden")
                 }
                 TextButton(onClick = onOpenFiles) {
-                    Text("Aus Dateien auswählen")
+                    Text("Aus Dateien auswÃ¤hlen")
                 }
             }
         }
@@ -513,7 +514,7 @@ private fun SortMenu(
 private fun sortOptions(current: LibrarySortMode): List<Pair<LibrarySortMode, String>> = listOf(
     LibrarySortMode.NAME to "Nach Name",
     LibrarySortMode.DATE_ADDED to "Nach Datum",
-    LibrarySortMode.SIZE to "Nach Größe",
+    LibrarySortMode.SIZE to "Nach GrÃ¶ÃŸe",
     LibrarySortMode.DURATION to "Nach Dauer",
 ).sortedBy { if (it.first == current) 0 else 1 }
 
@@ -590,7 +591,7 @@ private fun LibraryVideoCard(
                     if (selected) {
                         Icon(
                             imageVector = Icons.Filled.Check,
-                            contentDescription = "Ausgewählt",
+                            contentDescription = "AusgewÃ¤hlt",
                             tint = AppTheme.colors.onTeal,
                             modifier = Modifier.size(19.dp),
                         )
@@ -617,7 +618,7 @@ private fun LibraryVideoCard(
                         contentDescription = if (favorite) {
                             "Aus Favoriten entfernen"
                         } else {
-                            "Zu Favoriten hinzufügen"
+                            "Zu Favoriten hinzufÃ¼gen"
                         },
                         tint = if (favorite) AppTheme.colors.red else Color.White,
                         modifier = Modifier.size(20.dp),
@@ -712,7 +713,7 @@ private fun SelectionBar(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "$count ausgewählt",
+                    text = "$count ausgewÃ¤hlt",
                     style = MaterialTheme.typography.titleSmall,
                     color = AppTheme.colors.textPrimary,
                 )
@@ -748,8 +749,7 @@ private fun SelectionBar(
                             },
                         )
                     }
-                }
-            }
+                }            }
         }
     }
 }
@@ -800,11 +800,11 @@ private fun VideoPreviewDialog(
                             text = buildString {
                                 if (video.durationMs > 0L) append(formatDuration(video.durationMs))
                                 if (video.sizeBytes > 0L) {
-                                    if (isNotEmpty()) append(" · ")
+                                    if (isNotEmpty()) append(" Â· ")
                                     append(formatBytes(video.sizeBytes))
                                 }
                                 if (!video.folder.isNullOrBlank()) {
-                                    if (isNotEmpty()) append(" · ")
+                                    if (isNotEmpty()) append(" Â· ")
                                     append(video.folder)
                                 }
                             }.ifBlank { "Lokale Vorschau" },
@@ -813,7 +813,7 @@ private fun VideoPreviewDialog(
                         )
                     }
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Filled.Close, contentDescription = "Schließen", tint = AppTheme.colors.textPrimary)
+                        Icon(Icons.Filled.Close, contentDescription = "SchlieÃŸen", tint = AppTheme.colors.textPrimary)
                     }
                 }
 
@@ -881,13 +881,13 @@ private fun VideoPreviewDialog(
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(Modifier.width(6.dp))
-                            Text(if (selected) "Ausgewählt" else "Auswählen")
+                            Text(if (selected) "AusgewÃ¤hlt" else "AuswÃ¤hlen")
                         }
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = "Die Vorschau nutzt einen eigenen Player. Die Hintergrundwiedergabe " +
-                            "ist während der Galerie pausiert und wird nach dem Schließen fortgesetzt.",
+                            "ist wÃ¤hrend der Galerie pausiert und wird nach dem SchlieÃŸen fortgesetzt.",
                         style = MaterialTheme.typography.labelSmall,
                         color = AppTheme.colors.textMuted,
                     )
@@ -896,3 +896,4 @@ private fun VideoPreviewDialog(
         }
     }
 }
+

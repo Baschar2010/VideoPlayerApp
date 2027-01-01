@@ -80,9 +80,11 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -105,6 +107,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -165,6 +168,8 @@ fun PlayerRoute(
     val playback by playerViewModel.playback.collectAsStateWithLifecycle()
     val controller by playerViewModel.controllerState.collectAsStateWithLifecycle()
     val importState by playerViewModel.importState.collectAsStateWithLifecycle()
+    val backupState by playerViewModel.backupState.collectAsStateWithLifecycle()
+    val convertState by playerViewModel.convertState.collectAsStateWithLifecycle()
     val updateState by updateViewModel.uiState.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -187,10 +192,16 @@ fun PlayerRoute(
     // System fallbacks: photo picker (no permission needed) and document picker.
     val galleryVideoLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(),
-    ) { uris ->
+    ) { uris: List<Uri> ->
         if (uris.isNotEmpty()) playerViewModel.addVideos(uris)
     }
-    val filesVideoLauncher = rememberLauncherForActivityResult(OpenVideosContract()) { uris ->
+    val filesVideoLauncher = rememberLauncherForActivityResult(OpenVideosContract()) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) playerViewModel.addVideos(uris)
+    }
+    val audioLauncher = rememberLauncherForActivityResult(OpenAudioContract()) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) playerViewModel.addVideos(uris)
+    }
+    val mixedLauncher = rememberLauncherForActivityResult(OpenMixedMediaContract()) { uris: List<Uri> ->
         if (uris.isNotEmpty()) playerViewModel.addVideos(uris)
     }
     val launchGalleryPicker: () -> Unit = {
@@ -199,6 +210,45 @@ fun PlayerRoute(
         )
     }
     val launchFilesPicker: () -> Unit = { filesVideoLauncher.launch(Unit) }
+    val launchAudioPicker: () -> Unit = { audioLauncher.launch(Unit) }
+    val launchMixedPicker: () -> Unit = { mixedLauncher.launch(Unit) }
+
+    var showBackupDialog by remember { mutableStateOf(false) }
+    var pendingBackupIds by remember { mutableStateOf<List<Long>>(emptyList()) }
+    var showRestoreDialog by remember { mutableStateOf(false) }
+    var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
+    var restoreInspection by remember { mutableStateOf<com.baschar.videoplayer.backup.BackupManager.RestoreInspection?>(null) }
+    var showConvertDialog by remember { mutableStateOf(false) }
+    var convertSource by remember { mutableStateOf<Uri?>(null) }
+    var convertSourceName by remember { mutableStateOf("audio") }
+    val backupCreateLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        val ids = pendingBackupIds
+        if (uri != null && ids.isNotEmpty()) playerViewModel.backupPlaylists(ids, uri)
+        pendingBackupIds = emptyList()
+    }
+    val restoreOpenLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                pendingRestoreUri = uri
+                restoreInspection = playerViewModel.inspectBackup(uri)
+                showRestoreDialog = true
+            }
+        }
+    }
+    val convertPickVideoLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            convertSource = uri
+            convertSourceName = (uri.lastPathSegment ?: "audio").substringAfterLast('/').substringBeforeLast('.').ifBlank { "audio" }
+            showConvertDialog = true
+        }
+    }
+    val convertCreateMp3Launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/mpeg")) { dest ->
+        val src = convertSource
+        if (dest != null && src != null) {
+            val name = convertSourceName.ifBlank { "audio" } + ".mp3"
+            playerViewModel.convertVideoToMp3(src, dest, name, addToPlaylist = true)
+        }
+    }
 
     val uiPrefs = remember {
         context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE)
@@ -382,6 +432,16 @@ fun PlayerRoute(
                     ImportProgressCard(importState)
                 }
             }
+            if (backupState.running) {
+                item(key = "backup_progress") {
+                    ImportProgressCard(ImportUiState(active = true, processed = backupState.done, total = backupState.total))
+                }
+            }
+            if (convertState.running) {
+                item(key = "convert_progress") {
+                    ImportProgressCard(ImportUiState(active = true, processed = convertState.percent, total = 100))
+                }
+            }
 
             item(key = "playlist_switcher") {
                 PlaylistSwitcher(
@@ -403,6 +463,8 @@ fun PlayerRoute(
                         onOpenGallery = openLibrary,
                         onAddFromSystem = launchGalleryPicker,
                         onAddFromFiles = launchFilesPicker,
+                        onAddAudio = launchAudioPicker,
+                        onAddMixed = launchMixedPicker,
                     )
                 }
             } else {
@@ -447,6 +509,8 @@ fun PlayerRoute(
                         totalDurationMs = videos.sumOf { it.durationMs },
                         onAdd = openLibrary,
                         onAddFromFiles = launchFilesPicker,
+                        onAddAudio = launchAudioPicker,
+                        onAddMixed = launchMixedPicker,
                         onCheckMissing = playerViewModel::checkMissingFiles,
                         onClear = { showClearPlaylistDialog = true },
                     )
@@ -622,6 +686,103 @@ fun PlayerRoute(
         )
     }
 
+    if (showBackupDialog) {
+        val selected = remember { mutableStateMapOf<Long, Boolean>() }
+        LaunchedEffect(playlists) { playlists.forEach { selected.putIfAbsent(it.id, it.id == activePlaylistId) } }
+        AlertDialog(
+            onDismissRequest = { showBackupDialog = false },
+            title = { Text("Playlist sichern") },
+            text = {
+                Column {
+                    Text("W?hle Playlists aus. Die ZIP-Sicherung enth?lt die Mediendateien und Playlist-Daten.", style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(8.dp))
+                    playlists.forEach { p ->
+                        val checked = selected[p.id] == true
+                        Row(modifier = Modifier.fillMaxWidth().clickable { selected[p.id] = !checked }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = checked, onCheckedChange = { selected[p.id] = it })
+                            Text(p.name)
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text("Vor dem Export wird der Speicherplatz gepr?ft.", style = MaterialTheme.typography.labelSmall, color = AppTheme.colors.textMuted)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val ids = playlists.filter { selected[it.id] == true }.map { it.id }
+                    if (ids.isEmpty()) return@TextButton
+                    pendingBackupIds = ids
+                    showBackupDialog = false
+                    backupCreateLauncher.launch("VideoPlayer-Backup.zip")
+                }) { Text("Sichern") }
+            },
+            dismissButton = { TextButton(onClick = { showBackupDialog = false }) { Text("Abbrechen") } }
+        )
+    }
+
+    if (showRestoreDialog) {
+        val inspection = restoreInspection
+        val selectedNames = remember { mutableStateMapOf<String, Boolean>() }
+        LaunchedEffect(inspection) { inspection?.manifest?.playlists?.forEach { selectedNames.putIfAbsent(it.name, true) } }
+        var conflict by remember(inspection) { mutableStateOf(com.baschar.videoplayer.data.PlaylistRepository.RestoreConflict.RENAME) }
+        AlertDialog(
+            onDismissRequest = { showRestoreDialog = false; pendingRestoreUri = null },
+            title = { Text("Sicherung wiederherstellen") },
+            text = {
+                Column {
+                    if (inspection?.invalidReason != null) {
+                        Text(inspection.invalidReason, color = AppTheme.colors.red)
+                    } else {
+                        Text("Enthaltene Playlists:", style = MaterialTheme.typography.bodySmall)
+                        inspection?.manifest?.playlists?.forEach { p ->
+                            val checked = selectedNames[p.name] == true
+                            Row(modifier = Modifier.fillMaxWidth().clickable { selectedNames[p.name] = !checked }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = checked, onCheckedChange = { selectedNames[p.name] = it })
+                                Text("${p.name} (${p.items.size} Medien)")
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text("Bei Namenskonflikt:", style = MaterialTheme.typography.labelSmall, color = AppTheme.colors.textMuted)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FilterChip(selected = conflict == com.baschar.videoplayer.data.PlaylistRepository.RestoreConflict.RENAME, onClick = { conflict = com.baschar.videoplayer.data.PlaylistRepository.RestoreConflict.RENAME }, label = { Text("Umbenennen") })
+                            FilterChip(selected = conflict == com.baschar.videoplayer.data.PlaylistRepository.RestoreConflict.REPLACE, onClick = { conflict = com.baschar.videoplayer.data.PlaylistRepository.RestoreConflict.REPLACE }, label = { Text("Ersetzen") })
+                            FilterChip(selected = conflict == com.baschar.videoplayer.data.PlaylistRepository.RestoreConflict.SKIP, onClick = { conflict = com.baschar.videoplayer.data.PlaylistRepository.RestoreConflict.SKIP }, label = { Text("?berspringen") })
+                        }
+                        Text("Ersetzen ?berschreibt nur die gew?hlte Playlist (nach Best?tigung), nicht andere Playlists/Medien.", style = MaterialTheme.typography.labelSmall, color = AppTheme.colors.textMuted)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = inspection?.invalidReason == null, onClick = {
+                    val uri = pendingRestoreUri ?: return@TextButton
+                    val names = inspection?.manifest?.playlists?.filter { selectedNames[it.name] == true }?.map { it.name }?.toSet().orEmpty()
+                    showRestoreDialog = false
+                    pendingRestoreUri = null
+                    if (names.isNotEmpty()) {
+                        playerViewModel.restoreBackup(uri, names, conflict)
+                    }
+                }) { Text("Wiederherstellen") }
+            },
+            dismissButton = { TextButton(onClick = { showRestoreDialog = false; pendingRestoreUri = null }) { Text("Abbrechen") } }
+        )
+    }
+
+    if (showConvertDialog) {
+        AlertDialog(
+            onDismissRequest = { showConvertDialog = false; convertSource = null },
+            title = { Text("Video in MP3 umwandeln") },
+            text = { Text("Die Audiospur wird lokal als echte MP3-Datei exportiert. Das Originalvideo bleibt unver?ndert. Du w?hlst danach den Speicherort.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val name = convertSourceName.ifBlank { "audio" } + ".mp3"
+                    showConvertDialog = false
+                    convertCreateMp3Launcher.launch(name)
+                }) { Text("MP3 speichern") }
+            },
+            dismissButton = { TextButton(onClick = { showConvertDialog = false; convertSource = null }) { Text("Abbrechen") } }
+        )
+    }
+
     if (showSettings) {
         SettingsSheet(
             updateState = updateState,
@@ -650,6 +811,11 @@ fun PlayerRoute(
             onOpenRepository = {
                 openUrl(context, "https://github.com/Baschar2010/VideoPlayerApp")
             },
+            onBackup = { showBackupDialog = true },
+            onRestore = { restoreOpenLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
+            onConvertToMp3 = { convertPickVideoLauncher.launch(arrayOf("video/*")) },
+            backupBusy = backupState.running,
+            convertBusy = convertState.running,
         )
     }
 
@@ -868,6 +1034,8 @@ private fun EmptyState(
     onOpenGallery: () -> Unit,
     onAddFromSystem: () -> Unit,
     onAddFromFiles: () -> Unit,
+    onAddAudio: () -> Unit,
+    onAddMixed: () -> Unit,
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = AppTheme.colors.surfaceLow),
@@ -922,11 +1090,17 @@ private fun EmptyState(
                 Text("Systemauswahl verwenden")
             }
             TextButton(onClick = onAddFromFiles) {
-                Text("Aus Dateien auswählen")
+                Text("Aus Dateien ausw?hlen")
+            }
+            TextButton(onClick = onAddAudio) {
+                Text("MP3/Audio hinzuf?gen")
+            }
+            TextButton(onClick = onAddMixed) {
+                Text("Video + Musik ausw?hlen")
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "Mehrfachauswahl möglich · ein Klick zum Hinzufügen",
+                text = "Videos und MP3 k?nnen in derselben Playlist gemischt werden. Mehrfachauswahl m?glich.",
                 style = MaterialTheme.typography.labelSmall,
                 color = AppTheme.colors.textMuted,
             )
@@ -1704,6 +1878,8 @@ private fun PlaylistHeader(
     totalDurationMs: Long,
     onAdd: () -> Unit,
     onAddFromFiles: () -> Unit,
+    onAddAudio: () -> Unit,
+    onAddMixed: () -> Unit,
     onCheckMissing: () -> Unit,
     onClear: () -> Unit,
 ) {
@@ -1723,8 +1899,7 @@ private fun PlaylistHeader(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = "$count ${if (count == 1) "Video" else "Videos"} · " +
-                    formatPlaylistDuration(totalDurationMs),
+                text = "$count ${if (count == 1) "Medium" else "Medien"} ? " + formatPlaylistDuration(totalDurationMs),
                 style = MaterialTheme.typography.bodySmall,
                 color = AppTheme.colors.textSecondary,
             )
@@ -1762,6 +1937,35 @@ private fun PlaylistHeader(
                     onClick = {
                         menuOpen = false
                         onAddFromFiles()
+                    },
+                )
+
+                DropdownMenuItem(
+                    text = { Text("MP3/Audio hinzuf?gen") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Filled.LibraryMusic,
+                            contentDescription = null,
+                            tint = AppTheme.colors.textSecondary,
+                        )
+                    },
+                    onClick = {
+                        menuOpen = false
+                        onAddAudio()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("Video + Musik ausw?hlen") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Filled.Add,
+                            contentDescription = null,
+                            tint = AppTheme.colors.textSecondary,
+                        )
+                    },
+                    onClick = {
+                        menuOpen = false
+                        onAddMixed()
                     },
                 )
                 DropdownMenuItem(
@@ -2073,6 +2277,40 @@ private class OpenVideosContract : ActivityResultContract<Unit, List<Uri>>() {
         } else {
             listOfNotNull(intent.data)
         }
+    }
+}
+
+private class OpenAudioContract : ActivityResultContract<Unit, List<Uri>>() {
+    override fun createIntent(context: Context, input: Unit): Intent =
+        Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "audio/*"
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("audio/*", "audio/mpeg", "audio/mp3", "audio/mp4", "audio/aac", "audio/x-m4a", "audio/ogg", "audio/wav", "audio/flac"))
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+    override fun parseResult(resultCode: Int, intent: Intent?): List<Uri> {
+        if (resultCode != Activity.RESULT_OK || intent == null) return emptyList()
+        val clipData = intent.clipData
+        return if (clipData != null) (0 until clipData.itemCount).mapNotNull { clipData.getItemAt(it).uri } else listOfNotNull(intent.data)
+    }
+}
+
+private class OpenMixedMediaContract : ActivityResultContract<Unit, List<Uri>>() {
+    override fun createIntent(context: Context, input: Unit): Intent =
+        Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("video/*", "audio/*"))
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+    override fun parseResult(resultCode: Int, intent: Intent?): List<Uri> {
+        if (resultCode != Activity.RESULT_OK || intent == null) return emptyList()
+        val clipData = intent.clipData
+        return if (clipData != null) (0 until clipData.itemCount).mapNotNull { clipData.getItemAt(it).uri } else listOfNotNull(intent.data)
     }
 }
 

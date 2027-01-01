@@ -1,7 +1,8 @@
-package com.baschar.videoplayer.playback
+﻿package com.baschar.videoplayer.playback
 
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import com.baschar.videoplayer.data.MediaType
 import com.baschar.videoplayer.data.VideoEntity
 
 /**
@@ -11,10 +12,12 @@ import com.baschar.videoplayer.data.VideoEntity
 fun VideoEntity.toMediaItem(): MediaItem = MediaItem.Builder()
     .setMediaId(id.toString())
     .setUri(uri)
+    .setMimeType(mimeType)
+    .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(android.net.Uri.parse(uri)).build())
     .setMediaMetadata(
         MediaMetadata.Builder()
             .setTitle(title)
-            .setArtist("VideoPlayer")
+            .setArtist(if (mediaType == MediaType.AUDIO) "Audio" else "VideoPlayer")
             .setIsPlayable(true)
             .setIsBrowsable(false)
             .build(),
